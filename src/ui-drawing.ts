@@ -1,0 +1,10 @@
+import { button, check } from './ui';
+import { reading } from './state/relations';
+import type { State } from './state/store';
+export function drawingControls(s:State){
+  const read=reading(s),d=s.drawing,enabled=['plot','solution','small'].includes(s.tool);
+  const messages={phi:'在圓周選 φ。',align:'② 右鍵拖曳描圖紙，讓紅標對準固定基準（標點：右側；固定角：上方）。',rho:'沿尺讀角。',idle:'選取結果或開始下一點。'};
+  return `<div class="paper-controls"><label>圖紙角度 <input type="number" data-number="paper" data-step="0.5" min="-100000" max="100000" step="any" aria-label="圖紙旋轉角度" value="${s.paper.rotation}">°</label>${button('paper-zero','圖紙歸零')}${button('desk-rotate',s.deskMode==='rotate'?'✓ 拖曳轉紙':'觸控／左鍵轉紙',s.deskMode==='rotate'?'active':'')}${button('camera-reset','鏡頭復位')}${button('camera-top','正上方俯視')}</div>
+  ${enabled?`<div class="drawing-flow" data-stage="${d.stage}" data-input="${d.input}"><div class="button-row">${button('input-manual',read?'刻度判讀':'手動繪圖',d.input==='manual'?'active':'')}${button('input-numeric',read?'輸入判讀值':'數值繪圖',d.input==='numeric'?'active':'')}${button('drawing-next',read?'重新判讀':'下一個點')}${button('drawing-back',read?'返回讀 φ':'返回選 φ')}${button('drawing-cancel','取消')}</div><p class="micro" id="drawing-instruction">${d.input==='manual'?(read?{...messages,phi:'選取既有點，再讀紙上 φ。',rho:'讀取 ρ，記錄判讀值。'}[d.stage]:messages[d.stage]):read?'在右側輸入判讀值；提交後才顯示正確角度。':'使用右側「標點 φ／ρ」精確輸入，按「以輸入值標點」保存。數值不受 0.5° 限制。'}</p><div class="button-row">${d.input==='manual'&&d.stage==='phi'?`<button data-action="confirm-phi" ${d.candidatePhi===null?'disabled':''}>確認 φ ${d.candidatePhi===null?'—':d.candidatePhi.toFixed(1)+'°'}</button>`:''}${d.input==='manual'&&d.stage==='rho'?`<button data-action="confirm-rho" class="primary" ${d.candidateRho===null?'disabled':''}>確認 ${s.tool==='small'?'α':'ρ'} ${d.candidateRho===null?'—':d.candidateRho.toFixed(1)+'°'} 並保存</button>`:''}<span class="micro">${d.phi===null?'':`已選 φ ${d.phi.toFixed(1)}° · ${d.snapped?'✓ 吸附對準':'尚未對準'}`}</span></div></div>`:''}
+  <div class="check-row">${check('tapPreview','先預覽再確認（觸控）',d.tapPreview)}${check('hints','場景提示',s.layers.hints)}${check('animation','提示與吸附動畫',s.layers.animation)}</div>`;
+}

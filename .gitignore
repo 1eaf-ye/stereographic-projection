@@ -1,0 +1,12 @@
+node_modules/
+dist/
+tmp/
+.npm-cache/
+.browser-cache/
+test-results/
+playwright-report/
+release/
+*.pdf
+*.zip
+*.log
+.env*
