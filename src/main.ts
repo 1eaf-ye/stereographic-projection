@@ -42,18 +42,17 @@ app.innerHTML = `
         <section class="card" id="desk-card">
           <div class="card-header"><h2><span data-en="Tracing Paper">描圖紙</span></h2><button data-action="paper-home"><span data-en="Reset Paper">描圖紙歸位</span></button></div>
           <div id="desk-host"></div>
-          <div class="card-footer"><span data-en="Right-drag to rotate the paper">右鍵拖曳描圖紙</span></div>
+          <div class="card-footer"><label class="paper-turn"><span data-en="Paper rotation">描圖紙旋轉</span><input id="paper-turn" type="range" min="-180" max="180" step="0.5" value="0"><output id="paper-turn-value" for="paper-turn">0°</output></label><span class="mouse-hint" data-en="Right-drag to rotate the paper">右鍵拖曳描圖紙</span><div class="actions" id="plot-actions"><button data-action="confirm-phi"><span data-en="Confirm φ">確認 φ</span></button><button data-action="confirm-rho"><span data-en="Confirm ρ">確認 ρ</span></button><button data-action="restart"><span data-en="Reselect φ">重選 φ</span></button></div><button data-action="confirm-alpha">確認 α</button></div>
         </section>
         <section class="card" id="sphere-card">
           <div class="card-header"><h2><span data-en="3D Sphere">3D 球面</span></h2><button data-action="top"><span data-en="Top View">俯視</span></button></div>
           <div id="sphere-host"></div>
-          <div class="card-footer"><span data-en="Drag to orbit">拖曳旋轉視角</span><label><input type="checkbox" id="projection"> <span data-en="Projection Lines">投影線</span></label></div>
+          <div class="card-footer"><span data-en="Drag to orbit">拖曳旋轉視角</span><label><input type="checkbox" id="projection"> <span data-en="Projection Lines">投影線</span></label><label class="camera-distance"><span data-en="Viewing distance">觀察距離</span><input id="camera-distance" type="range" min="3" max="8" step="0.1"></label></div>
         </section>
       </div>
       <aside class="card sidebar">
         <section><h2 id="tool-title"></h2><p id="instruction" aria-live="polite"></p>
           <div id="point-controls">
-            <div class="actions"><button data-action="confirm-phi"><span data-en="Confirm φ">確認 φ</span></button><button data-action="confirm-rho"><span data-en="Confirm ρ">確認 ρ</span></button><button data-action="restart"><span data-en="Reselect φ">重選 φ</span></button></div>
             <details><summary><span data-en="Exact Coordinates">精確座標</span></summary><form id="point-form">
               <label><span data-en="Name ">名稱 </span><input id="point-name" maxlength="30" placeholder="自動" data-en-placeholder="Automatic"></label>
               <label>φ <input id="phi" aria-label="方位 φ" data-en-aria-label="Azimuth φ" type="number" min="-180" max="180" step="any" value="0" required></label>
@@ -68,7 +67,6 @@ app.innerHTML = `
             </details>
           </div>
           <div id="small-controls">
-            <button data-action="confirm-alpha">確認 α</button>
             <form id="small-form"><label><span data-en="Fixed Angle α ">固定角 α </span><input id="alpha" type="number" min="0" max="180" step="any" value="40" required></label><button><span data-en="Add Small Circle">加入小圓</span></button></form>
           </div>
           <div id="selection-controls">
@@ -264,6 +262,13 @@ app.addEventListener('click',e=>{
   }
 });
 
+const paperTurn=input('paper-turn');
+paperTurn.addEventListener('input',()=>{
+  store.begin();
+  store.mutate(s=>rotatePaperState(s,paperTurn.valueAsNumber));
+});
+for(const event of ['change','blur','pointercancel'])paperTurn.addEventListener(event,()=>store.commit('旋轉整張圖紙'));
+
 $('view').addEventListener('change',()=>store.mutate(s=>s.view=$<HTMLSelectElement>('view').value as State['view']));
 lineSetting.addEventListener('change',()=>{
   try {localStorage.setItem('stereographic-line',lineSetting.checked?'on':'off');}
@@ -271,6 +276,7 @@ lineSetting.addEventListener('change',()=>{
   if(!lineSetting.checked&&tool==='line')switchTool('select');
   else render();
 });
+input('camera-distance').addEventListener('input',()=>store.mutate(s=>s.camera.distance=input('camera-distance').valueAsNumber));
 input('projection').addEventListener('change',()=>store.mutate(s=>s.progress=input('projection').checked?100:0));
 input('tilt').addEventListener('input',()=>store.mutate(s=>s.net.tilt=input('tilt').valueAsNumber));
 $('great-controls').querySelector('details')!.addEventListener('toggle',render);
@@ -314,15 +320,17 @@ function render(){
   const chosen=object?.kind==='circle'?s.constructions.find(c=>c.id===Number(object!.id)):undefined;
   const aligned=tool==='zoneAxis'&&!!measuring&&zoneAlignment(s,s.paper.rotation).snapped;
   const face=faceAlignment(s,s.paper.rotation);
+  $('paper-turn-value').textContent=`${s.paper.rotation.toFixed(1)}°`;
+  if(document.activeElement!==paperTurn)paperTurn.value=String(wrap(s.paper.rotation));
   const nameOf=(item:Parameters<typeof objectName>[0]|undefined)=>item?objectName(item):'';
   const messages={
-    plot:d.stage==='phi'?t('在描圖紙圓周選 φ。','Choose φ on the rim of the tracing paper.'):d.stage==='align'?t('右鍵轉紙，將橘色標記對準右側固定 φ 0°。','Right-drag the paper to align the orange mark with φ 0° on the right.'):t('沿藍色非等距刻度選 ρ。','Choose ρ on the blue nonuniform scale.'),
+    plot:d.stage==='phi'?t('在描圖紙圓周選 φ。','Choose φ on the rim of the tracing paper.'):d.stage==='align'?t('右鍵轉紙或拖曳旋轉滑桿，將橘色標記對準右側固定 φ 0°。','Right-drag the paper or use the rotation slider to align the orange mark with φ 0° on the right.'):t('沿藍色非等距刻度選 ρ。','Choose ρ on the blue nonuniform scale.'),
     great:start?t(`已選 ${nameOf(start)}。再選一點求共同大圓。`,`${nameOf(start)} selected. Choose a second point to draw their great circle.`):t('選兩點求共同大圓。','Select two points to draw their great circle.'),
     line:start?t(`已選 ${nameOf(start)}。再選一點畫球面短弧。`,`${nameOf(start)} selected. Choose a second point to draw a short arc.`):t('選兩點畫球面短弧。','Select two points to draw a short spherical arc.'),
-    small:!p?t('先選小圓的基準點。','Select a center point for the small circle.'):d.stage==='align'?t(`以 ${nameOf(p)} 為基準。右鍵轉紙，把紅標對準上方，再沿刻度選 α。`,`Right-drag to align the mark for ${nameOf(p)} with the top, then choose α on the scale.`):d.stage==='rho'?t(`沿刻度選與 ${nameOf(p)} 的固定夾角 α。`,`Choose the fixed angle α from ${nameOf(p)} on the scale.`):t('選另一個基準點，或輸入 α 繼續畫小圓。','Select another center point or enter α to draw another small circle.'),
+    small:!p?t('先選小圓的基準點。','Select a center point for the small circle.'):d.stage==='align'?t(`以 ${nameOf(p)} 為基準。右鍵轉紙或拖曳旋轉滑桿，把紅標對準上方，再沿刻度選 α。`,`Right-drag or use the rotation slider to align the mark for ${nameOf(p)} with the top, then choose α on the scale.`):d.stage==='rho'?t(`沿刻度選與 ${nameOf(p)} 的固定夾角 α。`,`Choose the fixed angle α from ${nameOf(p)} on the scale.`):t('選另一個基準點，或輸入 α 繼續畫小圓。','Select another center point or enter α to draw another small circle.'),
     measure:!measuring?t('先選一條大圓，再選圓上的兩點。','Select a great circle, then select two points on it.'):start?t(`${nameOf(measuring)} · 已選 ${nameOf(start)}，請選第二點。`,`${nameOf(measuring)} · ${nameOf(start)} selected. Choose a second point.`):t(`${nameOf(measuring)} · 選圓上的第一點。`,`${nameOf(measuring)} · Select the first point on the circle.`),
-    zoneAxis:!measuring?t('先選一條大圓。','Select a great circle first.'):aligned?t('已對齊。藍線末端的空心點就是距大圓 90° 的上半球極。','Aligned. The open circle at the end of the blue line marks the upper-hemisphere pole, 90° from the great circle.'):t(`右鍵轉動描圖紙，將 ${nameOf(measuring)} 的兩端對準底網上下端點。`,`Right-drag the paper to align ${nameOf(measuring)} with the top and bottom of the fixed net.`),
-    face:!face?t('先選一點作為 Face 的極。','Select a point as the face pole.'):face.aligned?t('已對齊。藍色的 90° 大圓就是 Face。','Aligned. The blue great circle is the face, 90° from its pole.'):t(`右鍵轉動描圖紙，將 ${nameOf(face.point)} 的橘色方位標記對準固定 φ 0° 或 180°。`,`Right-drag to align the orange mark for ${nameOf(face.point)} with φ 0° or 180°.`),
+    zoneAxis:!measuring?t('先選一條大圓。','Select a great circle first.'):aligned?t('已對齊。藍線末端的空心點就是距大圓 90° 的上半球極。','Aligned. The open circle at the end of the blue line marks the upper-hemisphere pole, 90° from the great circle.'):t(`右鍵轉動描圖紙或拖曳旋轉滑桿，將 ${nameOf(measuring)} 的兩端對準底網上下端點。`,`Right-drag the paper or use the rotation slider to align ${nameOf(measuring)} with the top and bottom of the fixed net.`),
+    face:!face?t('先選一點作為 Face 的極。','Select a point as the face pole.'):face.aligned?t('已對齊。藍色的 90° 大圓就是 Face。','Aligned. The blue great circle is the face, 90° from its pole.'):t(`右鍵轉動描圖紙或拖曳旋轉滑桿，將 ${nameOf(face.point)} 的橘色方位標記對準固定 φ 0° 或 180°。`,`Right-drag or use the rotation slider to align the orange mark for ${nameOf(face.point)} with φ 0° or 180°.`),
     antipole:t('選點產生對極。','Select a point to mark its antipole.'),
     select:t('選取圖上的點或圓以查看或改名。','Select a point or circle to inspect or rename it.')
   };
@@ -331,6 +339,8 @@ function render(){
   $('message').textContent=message?.()??'';
   if(!sphere)$('sphere-host').textContent=t('此瀏覽器無法啟用 WebGL。','WebGL is unavailable in this browser.');
   $('point-controls').hidden=tool!=='plot';
+  $('plot-actions').hidden=tool!=='plot';
+  action('confirm-alpha').hidden=tool!=='small';
   $('great-controls').hidden=tool!=='great';
   $('small-controls').hidden=tool!=='small';
   $('selection-controls').hidden=tool!=='select';
@@ -356,6 +366,8 @@ function render(){
   $<HTMLSelectElement>('view').value=s.view;
   app.querySelector<HTMLButtonElement>('[data-tool="line"]')!.hidden=!lineSetting.checked;
   input('projection').checked=!!s.progress;
+  input('camera-distance').value=String(s.camera.distance);
+  input('camera-distance').disabled=!sphere;
   const rows=[
     ...s.results.map(p=>{
       const {phi,rho}=toAngles(p.v,p.phi);

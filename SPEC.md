@@ -1,4 +1,4 @@
-> 2.0.0（2026-12-02）作圖工作區以 [drawing-workspace.md](docs/drawing-workspace.md) 為準。以下保留舊版規格。
+> 2.1.0（2026-12-02）作圖工作區以 [drawing-workspace.md](docs/drawing-workspace.md) 為準。以下保留舊版規格。
 
 > 現行版本 1.3.0；最新操作與交換格式見 [docs/interaction-1.3.md](docs/interaction-1.3.md)。
 

@@ -79,3 +79,7 @@
 - 沒有跨 Firefox、Safari WebKit、螢幕閱讀器或低階手機效能認證。
 - 3D 拖曳採前側 ray/sphere 交點；背面方向先旋轉鏡頭再切換移動模式。
 - 作圖進度只在本頁記憶體中保存，重新整理會清除。曲線是取樣折線近似，數值答案以獨立數學核心計算。
+
+## 2.1.0 多裝置
+
+以 `npm run test:e2e` 執行 Chromium 共用流程。設定 `PLAYWRIGHT_WEBKIT=1` 後同一命令改用 WebKit 執行現行作圖工作區流程。WebKit 可透過 `npx playwright install webkit` 安裝。測試涵蓋 320 × 568、390 × 844、844 × 390、768 × 1024、1024 × 768 的模擬觸控、旋轉滑桿、標點確認與頁面溢出。實際 iPhone、iPad 與 Android 裝置的驗收另行記錄。

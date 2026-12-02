@@ -51,7 +51,7 @@ export class PaperController {
       if(d.last!==null){d.raw+=wrap(now-d.last);this.rotate(d.raw);}d.last=now;return true;
     }
     if(!this.store.state.sheet&&this.store.state.tool==='zoneAxis'){const p=this.point(e),s=this.store.state;if(zoneAlignment(s,s.paper.rotation).snapped&&Math.abs(p.y-C)<this.pixels(20)){const v=zonePosition(s,clamp((p.x-C)/R,-1,1)),m=zoneMeasure(s,v);this.store.mutate(s=>{s.drawing.candidateVector=v;s.drawing.candidateRho=m?.angle??null;s.feedback=m?`量測 ${m.angle.toFixed(1)}°`:'';});}return true;}
-    if(manualDrawing(this.store.state)){if(!this.store.state.drawing.tapPreview||e.buttons)this.hover(e);return true;}return false;
+    if(manualDrawing(this.store.state)){if(e.pointerType!=='touch'&&(!this.store.state.drawing.tapPreview||e.buttons))this.hover(e);return true;}return false;
   }
   up(){if(!this.drag)return;const id=this.drag.id;this.drag=null;if(this.svg.hasPointerCapture(id))this.svg.releasePointerCapture(id);this.store.commit('旋轉整張圖紙');}
   private clearCandidate(){if(this.store.state.drawing.candidatePhi===null&&this.store.state.drawing.candidateRho===null)return;this.store.mutate(s=>{s.drawing.candidatePhi=null;s.drawing.candidateRho=null;});}
@@ -61,7 +61,10 @@ export class PaperController {
       const candidate=Math.abs(Math.hypot(x,y)-R)<=this.pixels(18)?wrap(halfDegree(paperPhi(Math.atan2(y,x)/RAD,s.paper.rotation))):null;
       if(candidate!==d.candidatePhi)this.store.mutate(s=>s.drawing.candidatePhi=candidate);
     }else if(d.stage==='rho'){
-      const candidate=s.tool==='small'?(Math.abs(x)<=this.pixels(20)&&Math.abs(y)<=R+this.pixels(12)?halfDegree(angle(([...s.poles,...s.results].find(p=>p.id===s.selected)??s.poles[0]).v,rotateZ(unproject([0,clamp(y/R,-1,1)],s.hemisphere==='lower'?'lower':'upper'),-s.paper.rotation))):null):Math.abs(y)<=this.pixels(20)&&x>=-this.pixels(12)&&x<=R+this.pixels(12)?halfDegree(rhoForRadius(clamp(x/R,0,1),s.hemisphere==='lower')):null;
+      let candidate=s.tool==='small'?(Math.abs(x)<=this.pixels(20)&&Math.abs(y)<=R+this.pixels(12)?halfDegree(angle(([...s.poles,...s.results].find(p=>p.id===s.selected)??s.poles[0]).v,rotateZ(unproject([0,clamp(y/R,-1,1)],s.hemisphere==='lower'?'lower':'upper'),-s.paper.rotation))):null):Math.abs(y)<=this.pixels(20)&&x>=-this.pixels(12)&&x<=R+this.pixels(12)?halfDegree(rhoForRadius(clamp(x/R,0,1),s.hemisphere==='lower')):null;
+      const tick=(e.target as Element).getAttribute('data-rho-tick');
+      // Browsers round pointer coordinates differently at SVG tick centers.
+      if(tick!==null&&candidate!==null&&Math.abs(Number(tick)-candidate)<=0.5)candidate=Number(tick);
       if(candidate!==d.candidateRho)this.store.mutate(s=>{s.drawing.candidateRho=candidate;if(s.tool==='small')s.drawing.candidateVector=candidate===null?undefined:rotateZ(unproject([0,clamp(y/R,-1,1)],s.hemisphere==='lower'?'lower':'upper'),-s.paper.rotation);});
     }
   }

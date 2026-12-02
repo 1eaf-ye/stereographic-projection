@@ -10,19 +10,31 @@ for(const [name,flow] of Object.entries({sheetZoneAndFace,sheetObjects,sheetRota
     expect(errors).toEqual([]);
   });
 }
-test('touch preview confirms a point and layout fits',async({browser})=>{
-  const context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+for(const [width,height] of [[320,568],[390,844],[844,390],[768,1024],[1024,768]]){
+test(`touch plots an off-axis point and layout fits at ${width} × ${height}`,async({browser,baseURL})=>{
+  const context=await browser.newContext({baseURL,viewport:{width,height},hasTouch:true,isMobile:true});
   try{
     const page=await context.newPage();
-    await page.goto('http://127.0.0.1:5173/');
+    await page.goto('/');
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     await page.locator('#view').selectOption('2d');
-    await page.locator('[data-phi-tick="0"]').tap();
+    const grid=await page.locator('#grid').innerHTML();
+    await page.locator('[data-phi-tick="90"]').tap();
     await expect(page.locator('[data-pick^="point:"]')).toHaveCount(0);
     await page.getByRole('button',{name:'確認 φ'}).tap();
+    const turn=page.getByRole('slider',{name:'描圖紙旋轉'});
+    await expect(turn).toHaveAttribute('step','0.5');
+    const range=await turn.boundingBox();
+    await turn.tap({position:{x:range!.width/4,y:range!.height/2}});
+    expect(Number(await turn.inputValue())).toBeLessThan(-45);
+    await turn.fill('-90');
+    await expect(page.locator('#paper-turn-value')).toHaveText('-90.0°');
+    expect(await page.locator('#grid').innerHTML()).toBe(grid);
     await page.locator('[data-rho-tick="60"]').tap();
     await expect(page.locator('[data-pick^="point:"]')).toHaveCount(0);
     await page.getByRole('button',{name:'確認 ρ'}).tap();
-    await expect(page.locator('#objects')).toContainText('ρ 60.00°');
+    await expect(page.locator('#objects')).toContainText('φ 90.00° · ρ 60.00°');
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   } finally { await context.close(); }
 });
+}

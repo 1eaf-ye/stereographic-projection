@@ -250,6 +250,16 @@ export async function sheetZoneAndFace(page,mouse){
   await mouse.move(hover.x,hover.y);
   assert.equal(await callout.isVisible(),true);
   assert.match(await callout.textContent(),/Zone Axis M ∧ pole N = 72\.0°/);
+  assert.ok(await callout.locator('text').evaluate(text=>{
+    const {x,y,width,height}=text.getBBox();
+    const matrix=text.getScreenCTM();
+    const svg=text.ownerSVGElement;
+    const circle=svg.querySelector('.primitive');
+    const bottom=new DOMPoint(circle.cx.baseVal.value,circle.cy.baseVal.value+circle.r.baseVal.value)
+      .matrixTransform(svg.getScreenCTM()).y;
+    return [[x,y],[x+width,y],[x,y+height],[x+width,y+height]]
+      .every(([u,v])=>new DOMPoint(u,v).matrixTransform(matrix).y>bottom);
+  }));
   await mouse.move(0,0);
   assert.equal(await callout.isVisible(),false);
   assert.equal(await page.locator('#drawing [data-pole]').count(),6);
@@ -377,11 +387,15 @@ async function sheetRotationDegrees(page){
 }
 
 async function sheetCoordinates(page){
-  const box=await page.locator('#desk').boundingBox();
-  return (phi,radius=215)=>({
-    x:box.x+box.width*(260+radius*Math.cos(phi*Math.PI/180))/520,
-    y:box.y+box.height*(260+radius*Math.sin(phi*Math.PI/180))/520
+  const {a,b,c,d,e,f}=await page.locator('#desk').evaluate(svg=>{
+    const {a,b,c,d,e,f}=svg.getScreenCTM();
+    return {a,b,c,d,e,f};
   });
+  return (phi,radius=215)=>{
+    const x=260+radius*Math.cos(phi*Math.PI/180);
+    const y=260+radius*Math.sin(phi*Math.PI/180);
+    return {x:a*x+c*y+e,y:b*x+d*y+f};
+  };
 }
 async function dragSheet(page,mouse,from,to,button){
   const point=await sheetCoordinates(page),a=point(from),b=point(to);

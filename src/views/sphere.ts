@@ -9,7 +9,7 @@ import { arcball } from '../math/observation';
 const vector=(v:Vec3)=>new THREE.Vector3(...v);
 export class Sphere {
   renderer:THREE.WebGLRenderer;scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(39,1,.01,100);
-  dynamic=new THREE.Group();private points:THREE.Object3D[]=[];private drag:{kind:'camera'|'point',x:number,y:number,id:string}|null=null;
+  dynamic=new THREE.Group();private points:THREE.Object3D[]=[];private drag:{kind:'camera'|'point',x:number,y:number,id:string,pointer:number}|null=null;
   private viewState:State;
   private geometryKey='';
   private raycaster=new THREE.Raycaster();private resize:ResizeObserver;
@@ -25,10 +25,10 @@ export class Sphere {
     for(const [v,label] of [[[1.22,0,0],'010'],[[0,store.state.sheet?1.22:-1.22,0],'100'],[[0,0,1.22],'001']] as [Vec3,string][]){this.line([[0,0,0],v],'#73877e',this.scene);this.label(label,v,'#36554b',this.scene);}
     this.label('O',[0,0,-.08],'#36554b',this.scene);this.scene.add(this.dynamic);
     const canvas=this.renderer.domElement;
-    canvas.addEventListener('pointerdown',e=>{if(e.button===0)this.down(e);});canvas.addEventListener('pointermove',e=>this.move(e));
-    for(const name of ['pointerup','pointercancel'])canvas.addEventListener(name,()=>{if(this.drag){this.store.commit(this.drag.kind==='camera'?'旋轉鏡頭':'拖曳 3D 極點');this.drag=null;}});
+    canvas.addEventListener('pointerdown',e=>{if(e.button===0&&!this.drag)this.down(e);});canvas.addEventListener('pointermove',e=>this.move(e));
+    for(const name of ['pointerup','pointercancel'])canvas.addEventListener(name,event=>{if(this.drag?.pointer===(event as PointerEvent).pointerId&&this.drag){this.store.commit(this.drag.kind==='camera'?'旋轉鏡頭':'拖曳 3D 極點');this.drag=null;}});
     window.addEventListener('blur',()=>{if(this.drag){this.store.commit('結束鏡頭／極點拖曳');this.drag=null;}});
-    canvas.addEventListener('lostpointercapture',()=>{if(this.drag){this.store.commit('結束拖曳');this.drag=null;}});
+    canvas.addEventListener('lostpointercapture',e=>{if(this.drag?.pointer===e.pointerId){this.store.commit('結束拖曳');this.drag=null;}});
     canvas.addEventListener('wheel',e=>{e.preventDefault();this.store.act('縮放觀察距離',s=>s.camera.distance+=e.deltaY*.003);},{passive:false});
     this.resize=new ResizeObserver(()=>this.draw());this.resize.observe(host);
   }
@@ -49,12 +49,12 @@ export class Sphere {
     if(s.dragMode==='point'){
       const hit=this.raycaster.intersectObjects(this.points)[0];if(!hit)return;
       if(geometryLocked(s)&&s.task!=='great'&&!s.results.some(p=>p.id===hit.object.userData.id))return;
-      this.drag={kind:'point',x:e.clientX,y:e.clientY,id:hit.object.userData.id};this.store.mutate(s=>s.selected=hit.object.userData.id);
-    }else this.drag={kind:'camera',x:e.clientX,y:e.clientY,id:''};
+      this.drag={kind:'point',x:e.clientX,y:e.clientY,id:hit.object.userData.id,pointer:e.pointerId};this.store.mutate(s=>s.selected=hit.object.userData.id);
+    }else this.drag={kind:'camera',x:e.clientX,y:e.clientY,id:'',pointer:e.pointerId};
     this.store.begin();this.renderer.domElement.setPointerCapture(e.pointerId);
   }
   private move(e:PointerEvent){
-    if(!this.drag)return;const drag=this.drag;
+    if(this.drag?.pointer!==e.pointerId)return;const drag=this.drag;
     if(drag.kind==='camera'){
       const r=this.renderer.domElement.getBoundingClientRect(),radius=Math.min(r.width,r.height)*.4;
       const local=(x:number,y:number):[number,number]=>[(x-r.left-r.width/2)/radius,-(y-r.top-r.height/2)/radius];

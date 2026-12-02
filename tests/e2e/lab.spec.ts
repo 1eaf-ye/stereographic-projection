@@ -4,9 +4,9 @@ import {exploration,greatPractice,constraintCases,constraintPractice,interfaceCl
 for(const [name,flow] of Object.entries({exploration,greatPractice,constraintCases,constraintPractice,interfaceCleanup,freeDrawing,drawingEdges,readingLesson,zoneAndAntipole,linkedLoci,guideQuadrants,angleOriginAndTopView})){
   test(name,async({page})=>{const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('/tests/legacy-lab.html');await flow(page);expect(errors).toEqual([]);});
 }
-test('mobile layout and touch point drag',async({browser})=>{
-  const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
-  const page=await context.newPage();await page.goto('http://127.0.0.1:5173/tests/legacy-lab.html');
+test('mobile layout and touch point drag',async({browser,baseURL})=>{
+  const context=await browser.newContext({viewport:{width:390,height:844},baseURL,isMobile:true,hasTouch:true});
+  const page=await context.newPage();await page.goto('/tests/legacy-lab.html');
   await page.getByLabel('極距 ρ 精確輸入',{exact:true}).fill('42');
   await page.getByLabel('極距 ρ 精確輸入',{exact:true}).press('Tab');
   await page.getByRole('button',{name:'↖ 選取',exact:true}).click();
@@ -34,9 +34,9 @@ test('right mouse rotates paper without changing directions',async({page})=>{
   expect(await page.locator('#readout').innerText()).toBe(before);
 });
 
-test('touch previews phi and rho before explicit confirmation',async({browser})=>{
-  const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true}),page=await context.newPage();
-  await page.goto('http://127.0.0.1:5173/tests/legacy-lab.html');await page.getByRole('button',{name:'2D 作圖',exact:true}).click();
+test('touch previews phi and rho before explicit confirmation',async({browser,baseURL})=>{
+  const context=await browser.newContext({viewport:{width:390,height:844},baseURL,isMobile:true,hasTouch:true}),page=await context.newPage();
+  await page.goto('/tests/legacy-lab.html');await page.getByRole('button',{name:'2D 作圖',exact:true}).click();
   await page.locator('[data-phi-tick="0"]').tap();expect(await page.locator('[data-action="confirm-phi"]').isEnabled()).toBe(true);
   expect(await page.locator('#result-list .construction-row').count()).toBe(0);await page.locator('[data-action="confirm-phi"]').tap();
   await page.locator('[data-rho-tick="60"]').tap();expect(await page.locator('#result-list .construction-row').count()).toBe(0);

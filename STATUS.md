@@ -1,3 +1,10 @@
+## 2.1.0 多裝置驗收（2026-12-02）
+
+- 85 項 Vitest 與正式建置通過。
+- Windows Google Chrome + Playwright 共 26 條流程通過。Playwright WebKit（Windows）現行作圖工作區共 11 條流程通過。
+- 兩套引擎皆以五種直橫尺寸模擬手機和平板觸控，核對旋轉滑桿、底網固定、標點確認與版面寬度。
+- Codex 內建瀏覽器以 CUA Playwright 抽驗滑桿轉紙、偏軸標點與 3D 觀察距離。iPhone、iPad、Android 實機與人工驗收尚未執行。
+
 ## 2026-12-02 GitHub 發布準備
 
 Pages 設定以單檔 HTML 作為首頁。已確認公開儲存庫為 1eaf-ye/stereographic-projection，公開版本採自編案例。

@@ -18,7 +18,7 @@ export class Desk {
   paper:PaperController;private work:SVGGElement;private overlay:SVGGElement;
   svg:SVGSVGElement; private grid:SVGGElement;private drawing:SVGGElement;private drag:string|null=null;
   constructor(private host:HTMLElement,private store:Store,private pick?:(kind:'point'|'circle',id:string)=>boolean) {
-    host.innerHTML=`<svg viewBox="0 0 520 520" role="img" aria-label="二維赤平投影作圖桌" id="desk"><defs><clipPath id="primitive"><circle cx="260" cy="260" r="215"/></clipPath></defs><circle cx="260" cy="260" r="215" class="paper"/><g id="grid" clip-path="url(#primitive)"></g><g id="drawing"></g><circle cx="260" cy="260" r="215" class="primitive"/><g class="compass"><text x="260" y="24" text-anchor="middle">φ −90° · 上</text><text x="485" y="263">0°</text><text x="260" y="508" text-anchor="middle">φ 90° · 下</text><text x="7" y="263">180°</text></g></svg>`;
+    host.innerHTML=`<svg viewBox="0 0 520 ${store.state.sheet?540:520}" role="img" aria-label="二維赤平投影作圖桌" id="desk"><defs><clipPath id="primitive"><circle cx="260" cy="260" r="215"/></clipPath></defs><circle cx="260" cy="260" r="215" class="paper"/><g id="grid" clip-path="url(#primitive)"></g><g id="drawing"></g><circle cx="260" cy="260" r="215" class="primitive"/><g class="compass"><text x="260" y="24" text-anchor="middle">φ −90° · 上</text><text x="485" y="263">0°</text><text x="260" y="508" text-anchor="middle">φ 90° · 下</text><text x="7" y="263">180°</text></g></svg>`;
     this.svg=host.querySelector('svg')!;this.grid=host.querySelector('#grid')!;this.drawing=host.querySelector('#drawing')!;
     this.work=document.createElementNS(NS,'g');this.work.id='work-paper';
     for(const el of [...this.svg.children])if(el.tagName!=='defs')this.work.append(el);
@@ -27,11 +27,12 @@ export class Desk {
     for(const [key,value] of Object.entries({x:C-R,y:C-14,width:2*R,height:28,fill:'transparent','data-zone-measure':'','pointer-events':'all'}))this.zoneTarget.setAttribute(key,String(value));
     this.svg.append(this.zoneTarget);
     const ticks=document.createElementNS(NS,'g');ticks.id='phi-ticks';
-    ticks.innerHTML=Array.from({length:180},(_,i)=>{const t=i*2*RAD,major=i%5===0;return `<circle data-phi-tick="${wrap(i*2)}" cx="${C+(R+6)*Math.cos(t)}" cy="${C+(R+6)*Math.sin(t)}" r="4" pointer-events="all" fill="transparent"/><path pointer-events="none" d="M${C+(R+2)*Math.cos(t)},${C+(R+2)*Math.sin(t)}L${C+(R+(major?12:6))*Math.cos(t)},${C+(R+(major?12:6))*Math.sin(t)}" stroke="#63766c"/>${i%15===0?`<text pointer-events="none" class="phi-label ${i%30?'secondary':''} tiny" x="${C+(R-15)*Math.cos(t)}" y="${C+(R-15)*Math.sin(t)+3}" text-anchor="middle">${wrap(i*2)}°</text>`:''}`;}).join('');this.work.append(ticks);this.svg.insertBefore(this.grid,this.work);this.svg.insertBefore(this.work.querySelector('.paper')!,this.grid);
+    ticks.innerHTML=Array.from({length:180},(_,i)=>{const t=i*2*RAD,major=i%5===0;return `<circle data-phi-tick="${wrap(i*2)}" cx="${C+(R+6)*Math.cos(t)}" cy="${C+(R+6)*Math.sin(t)}" r="4" pointer-events="all" fill="transparent"/><path pointer-events="none" d="M${C+(R+2)*Math.cos(t)},${C+(R+2)*Math.sin(t)}L${C+(R+(major?12:6))*Math.cos(t)},${C+(R+(major?12:6))*Math.sin(t)}" stroke="#63766c"/>${i%15===0?`<text pointer-events="none" class="phi-label ${i%30?'secondary':''} tiny" x="${C+(R+21)*Math.cos(t)}" y="${C+(R+21)*Math.sin(t)+3}" text-anchor="middle">${wrap(i*2)}°</text>`:''}`;}).join('');this.work.append(ticks);this.svg.insertBefore(this.grid,this.work);this.svg.insertBefore(this.work.querySelector('.paper')!,this.grid);
     this.work.querySelector('.compass')?.remove();this.paper=new PaperController(this.svg,store);
     this.grid.innerHTML=wulffNet().map(c=>projectedPaths(c.points).map(p=>`<path d="${p.d}" class="net ${c.major?'major':''}"/>`).join('')).join('');
     this.svg.addEventListener('pointerdown',e=>this.down(e));this.svg.addEventListener('pointermove',e=>this.move(e));
-    this.svg.addEventListener('pointerup',()=>{this.paper.up();this.up();});this.svg.addEventListener('pointercancel',()=>{this.paper.up();this.up();});
+    const finish=(e:PointerEvent)=>{if(e.isPrimary){this.paper.up();this.up();}};
+    this.svg.addEventListener('pointerup',finish);this.svg.addEventListener('pointercancel',finish);
     window.addEventListener('blur',()=>this.up());
   }
   private position(e:PointerEvent):Point2 {
@@ -40,7 +41,7 @@ export class Desk {
     let x=dx*Math.cos(t)-dy*Math.sin(t),y=dx*Math.sin(t)+dy*Math.cos(t);const r=Math.hypot(x,y);if(r>1){x/=r;y/=r;}return [x,y];
   }
   private down(e:PointerEvent) {
-    if(this.paper.rotating)return;
+    if(!e.isPrimary||this.paper.rotating)return;
     if(this.pick&&e.button===0){
       const el=e.target as Element,point=el.closest('[data-pole]')?.getAttribute('data-pole');
       const curve=el.closest('[data-sheet-circle]')?.getAttribute('data-sheet-circle');
@@ -58,17 +59,20 @@ export class Desk {
     if(s.tool==='intersection')this.store.act('標交點',s=>{s.solutions.push(v);s.submitted=false;});
     if(s.tool==='answer')this.store.act('標出答案',s=>{s.lesson.answer=v;s.lesson.submitted=false;});
   }
-  private move(e:PointerEvent){if(!this.drag&&this.paper.move(e))return;if(!this.drag)return;const id=this.drag,p=this.position(e),s=this.store.state,pole=displayPoles(s).find(p=>p.id===id)!;this.store.mutate(s=>moveDisplayedPole(s,id,unproject(p,hemisphere(pole.v))));}
+  private move(e:PointerEvent){if(!e.isPrimary)return;if(!this.drag&&this.paper.move(e))return;if(!this.drag)return;const id=this.drag,p=this.position(e),s=this.store.state,pole=displayPoles(s).find(p=>p.id===id)!;this.store.mutate(s=>moveDisplayedPole(s,id,unproject(p,hemisphere(pole.v))));}
   private up(){if(this.drag){this.drag=null;this.store.commit('拖曳 2D 極點');}}
   render(s:State){
     if(s.sheet)this.svg.setAttribute('aria-label',translate('二維赤平投影作圖桌','2D stereographic drawing desk'));
     this.work.style.transformOrigin=`${C}px ${C}px`;this.visualRotation+=wrap(s.paper.rotation-this.visualRotation);this.work.style.transform=`rotate(${this.visualRotation}deg)`;
+    for(const label of this.work.querySelectorAll<SVGTextElement>('.phi-label')){
+      label.setAttribute('transform',`rotate(${-this.visualRotation} ${label.x.baseVal.getItem(0).value} ${label.y.baseVal.getItem(0).value})`);
+    }
     this.work.style.transition=s.paper.snapped&&s.layers.animation&&!matchMedia('(prefers-reduced-motion: reduce)').matches?'transform 120ms ease-out':'none';
     this.grid.style.display=s.layers.net?'':'none';this.grid.setAttribute('transform',`rotate(0 ${C} ${C})`);
     const axisLabels=s.sheet
-      ?`<text x="${C}" y="${C+R+26}" text-anchor="middle" dominant-baseline="central" class="tiny">100</text><text x="${C+R+26}" y="${C}" text-anchor="middle" dominant-baseline="central" class="tiny">010</text>`
+      ?`<text x="${C}" y="${C+R-20}" text-anchor="middle" dominant-baseline="central" class="tiny">100</text><text x="${C+R-20}" y="${C}" text-anchor="middle" dominant-baseline="central" class="tiny">010</text>`
       :`<text x="${C}" y="${C-R-8}" class="tiny">100</text><text x="${C+R-26}" y="${C-8}" class="tiny">010</text>`;
-    let html=`${axisLabels}<text x="${C-30}" y="${C-8}" class="tiny">001</text><path d="M${C-8},${C}h16 M${C},${C-8}v16" class="origin"/>${s.sheet?'':`<text x="${C+9}" y="${C+18}" class="tiny">${s.hemisphere==='upper'?'N / ρ=0°':s.hemisphere==='lower'?'S / ρ=180°':'N / S（重疊）'}</text>`}`;
+    let html=`${axisLabels}<text x="${C-30}" y="${C-8}" class="tiny">001</text><path d="M${C-8},${C}h16 M${C},${C-8}v16" class="origin"/>${s.sheet?'':`<text x="${C+9}" y="${C+18}" class="tiny">${s.hemisphere==='upper'?'N':s.hemisphere==='lower'?'S':'N / S（重疊）'}</text>`}`;
     const netEnd=[C+R*Math.sin(-s.paper.rotation*RAD),C-R*Math.cos(-s.paper.rotation*RAD)];
     if(!s.sheet)html+=`<circle cx="${netEnd[0]}" cy="${netEnd[1]}" r="5" fill="#557055"/><text x="25" y="43" class="tiny">固定底網軸端</text>`;
     const measurements=(s.sheet?.arcs??[]).filter(mark=>mark.circle!==undefined);
@@ -89,7 +93,7 @@ export class Desk {
       const arc=Array.from({length:61},(_,i)=>{const t=chosen.phi*RAD*i/60;return `${i?'L':'M'}${C+45*Math.cos(t)},${C+45*Math.sin(t)}`;}).join(' ');
       html+=`<path d="${arc}" fill="none" stroke="#267b83" stroke-width="2"/><text x="${C+52}" y="${C+20}" class="tiny">φ</text>`;
     }
-    for(const m of markerVectors(s)){const p=xy(m.v);html+=`<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="#b45835"/><text x="${p[0]+5}" y="${p[1]-7}" class="tiny">${m.rho}°</text>`;}
+    for(const m of markerVectors(s)){const p=xy(m.v);html+=`<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="#b45835"/>`;}
     for(const mark of measurements){
       const result=resolvePaperArc(s,mark);
       if(!result)continue;
@@ -99,11 +103,8 @@ export class Desk {
       const curves=paths.map(p=>`<path class="angle-arc" data-curve="arc-${mark.id}" d="${p.d}" fill="none" stroke="${paperColor(mark.id)}" ${p.hemisphere==='lower'?'stroke-dasharray="6 4"':''}/><path class="angle-hit" d="${p.d}" fill="none" stroke="transparent"/>`).join('');
       html+=`<g class="angle-mark" style="color:${paperColor(mark.id)}" data-sheet-circle="${mark.circle}" tabindex="0" role="img" aria-label="${label}">${curves}`;
       if(!visible(result.a.v,s.hemisphere)||!visible(result.b.v,s.hemisphere)){html+='</g>';continue;}
-      const a=xy(result.a.v),b=xy(result.b.v),mid=xy(result.points[Math.floor(result.points.length/2)]);
-      const dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy)||1;
-      const side=(mid[0]-C)*dy-(mid[1]-C)*dx<0?-1:1;
-      const x=(a[0]+b[0])/2+side*dy*30/length,y=(a[1]+b[1])/2-side*dx*30/length;
-      html+=`<g class="angle-callout" data-angle="${mark.id}"><path d="M${a}L${x},${y}L${b}"/><text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="central">${label}</text></g></g>`;
+
+      html+=`<g class="angle-callout" data-angle="${mark.id}" transform="rotate(${-this.visualRotation} ${C} ${C})"><text x="${C}" y="525" text-anchor="middle" dominant-baseline="central">${label}</text></g></g>`;
     }
     for(const p of displayPoles(s))if(visible(p.v,s.hemisphere)||s.sheet&&p.antipoleOf){
       const [x,y]=xy(p.v),lower=hemisphere(p.v)==='lower';
@@ -133,37 +134,37 @@ export class Desk {
     const phiLabel=(phi:number,rotation:number,r:number)=>{
       const t=rotation*RAD,x=C+(R+r)*Math.cos(t),y=C+(R+r)*Math.sin(t);
       const side=Math.abs(Math.sin(t))<.55;
-      return `<text data-angle-label="phi" x="${x}" y="${y+(side?-12:0)}" text-anchor="${side?(Math.cos(t)>0?'end':'start'):'middle'}" dominant-baseline="central">φ ${phi.toFixed(1)}°</text>`;
+      return `<text data-angle-label="phi" x="${x}" y="${y}" text-anchor="${side?(Math.cos(t)>0?'end':'start'):'middle'}" dominant-baseline="central">φ ${phi.toFixed(1)}°</text>`;
     };
-    let out=`${s.sheet?'':`<text x="18" y="20" class="tiny">圖紙 ${s.paper.rotation.toFixed(1)}° · 底網相對 ${s.net.rotation.toFixed(1)}°</text>`}<g data-fixed-right><path d="M${C+R+15},${C-6}l-8,6 8,6" fill="none" stroke="#246dba" stroke-width="3"/>${s.sheet?'':`<text x="${C+R-4}" y="${C+25}" text-anchor="end" class="tiny">固定 φ 0°</text>`}</g>`;
-    if(manual&&d.stage==='phi'&&d.candidatePhi!==null){const t=d.candidatePhi+s.paper.rotation;out+=`<path data-phi-radius d="M${C},${C}L${polar(t,R)}" stroke="#b45835" stroke-width="1" opacity=".55"/><path data-preview="phi" d="M${polar(t,R-5)}L${polar(t,R+23)}" stroke="#b45835" stroke-width="3"/>${s.sheet?phiLabel(d.candidatePhi,t,29):`<text x="260" y="40" text-anchor="middle">φ ${d.candidatePhi.toFixed(1)}°</text>`}`;}
+    let out=`${s.sheet?'':`<text x="18" y="20" class="tiny">圖紙 ${s.paper.rotation.toFixed(1)}° · 底網相對 ${s.net.rotation.toFixed(1)}°</text>`}<g data-fixed-right><path d="M${C+R+15},${C-6}l-8,6 8,6" fill="none" stroke="#246dba" stroke-width="3"/>${s.sheet?'':`<text x="515" y="${C+25}" text-anchor="end" class="tiny">固定 φ 0°</text>`}</g>`;
+    if(manual&&d.stage==='phi'&&d.candidatePhi!==null){const t=d.candidatePhi+s.paper.rotation;out+=`<path data-phi-radius d="M${C},${C}L${polar(t,R)}" stroke="#b45835" stroke-width="1" opacity=".55"/><path data-preview="phi" d="M${polar(t,R-5)}L${polar(t,R+23)}" stroke="#b45835" stroke-width="3"/>${s.sheet?phiLabel(d.candidatePhi,t,32):`<text x="260" y="40" text-anchor="middle">φ ${d.candidatePhi.toFixed(1)}°</text>`}`;}
     if(manual&&d.phi!==null){
-      const t=wrap(d.phi+s.paper.rotation),target=s.tool==='small'?-90:0;out+=`<path data-confirmed="phi" d="M${polar(t,R-10)}L${polar(t,R+15)}" stroke="${s.sheet?'#b45835':'#bb3c37'}" stroke-width="4"/>${s.sheet&&s.tool==='plot'?phiLabel(d.phi,t,22):''}`;
-      if(d.stage==='align'&&s.layers.hints){const g=guidance(t,target),mid=g.start+g.delta/2;out+=`<path d="M${polar(t,R+22)} A${R+22},${R+22} 0 0 ${g.clockwise?1:0} ${polar(g.end,R+22)}" fill="none" stroke="#bb3c37" opacity=".35" stroke-dasharray="5 5"/><g transform="rotate(${mid} ${C} ${C})"><text class="rotation-guide" x="${C+R+22}" y="${C}" transform="rotate(${g.tangent} ${C+R+22} ${C})" opacity=".55">❯</text>${s.layers.animation&&!matchMedia('(prefers-reduced-motion: reduce)').matches?`<animateTransform attributeName="transform" type="rotate" values="${g.start} ${C} ${C};${g.end} ${C} ${C}" dur="1.8s" repeatCount="indefinite"/>`:''}</g>${s.sheet&&s.tool==='plot'?'':`<text x="260" y="480" text-anchor="middle" class="tiny">${g.clockwise?translate('順時針','Clockwise'):translate('逆時針','Counterclockwise')} ${Math.abs(g.delta).toFixed(1)}°</text>`}`;}
+      const t=wrap(d.phi+s.paper.rotation),target=s.tool==='small'?-90:0;out+=`<path data-confirmed="phi" d="M${polar(t,R-10)}L${polar(t,R+15)}" stroke="${s.sheet?'#b45835':'#bb3c37'}" stroke-width="4"/>${s.sheet&&s.tool==='plot'?phiLabel(d.phi,t,32):''}`;
+      if(d.stage==='align'&&s.layers.hints){const g=guidance(t,target),mid=g.start+g.delta/2;out+=`<path d="M${polar(t,R+22)} A${R+22},${R+22} 0 0 ${g.clockwise?1:0} ${polar(g.end,R+22)}" fill="none" stroke="#bb3c37" opacity=".35" stroke-dasharray="5 5"/><g transform="rotate(${mid} ${C} ${C})"><text class="rotation-guide" x="${C+R+22}" y="${C}" transform="rotate(${g.tangent} ${C+R+22} ${C})" opacity=".55">❯</text>${s.layers.animation&&!matchMedia('(prefers-reduced-motion: reduce)').matches?`<animateTransform attributeName="transform" type="rotate" values="${g.start} ${C} ${C};${g.end} ${C} ${C}" dur="1.8s" repeatCount="indefinite"/>`:''}</g>${s.sheet&&s.tool==='plot'?'':`<text x="260" y="490" text-anchor="middle" class="tiny">${g.clockwise?translate('順時針','Clockwise'):translate('逆時針','Counterclockwise')} ${Math.abs(g.delta).toFixed(1)}°</text>`}`;}
       if(d.stage==='rho'&&s.tool!=='small'){
         out+=`<path d="M${C},${C}H${C+R}" stroke="#246dba" stroke-width="2"/>`;
-        for(let rho=0;rho<=90;rho+=2){const value=s.hemisphere==='lower'?180-rho:rho,x=C+R*radiusForRho(value),major=rho%10===0;out+=`<circle pointer-events="all" data-rho-tick="${value}" cx="${x}" cy="${C}" r="3" fill="transparent"/><path d="M${x},${C-(major?8:4)}v${major?16:8}" stroke="#246dba"/>${major?`<text x="${x}" y="${C-14}" text-anchor="middle" class="tiny">${value}</text>`:''}`;}
-        if(!s.sheet&&s.layers.hints)out+=`<text x="260" y="480" text-anchor="middle" class="tiny">✓ 已對準 · 沿藍色刻度選 ρ（0.5°）</text>`;
+        for(let rho=0;rho<=90;rho+=2){const value=s.hemisphere==='lower'?180-rho:rho,x=C+R*radiusForRho(value),major=rho%10===0;out+=`<circle pointer-events="all" data-rho-tick="${value}" cx="${x}" cy="${C}" r="3" fill="transparent"/><path d="M${x},${C-(major?8:4)}v${major?16:8}" stroke="#246dba"/>${major?`<text x="${x}" y="${rho%20===0?(s.sheet?513:499):(s.sheet?531:514)}" text-anchor="middle" class="tiny">${value}°</text>`:''}`;}
+        if(!s.sheet&&s.layers.hints)out+=`<text x="260" y="490" text-anchor="middle" class="tiny">✓ 已對準 · 沿藍色刻度選 ρ（0.5°）</text>`;
       }
     }
     if(s.tool==='small'){
       out=out.replace(/<g data-fixed-right>.*?<\/g>/,'');
-      if(d.candidateRho!==null&&d.candidateVector){const y=C+R*project(rotateZ(d.candidateVector,s.paper.rotation))[1];out+=`<path d="M${C-14},${y}h28" stroke="#b45835" stroke-width="3"/><text x="${C+20}" y="${y-8}" class="tiny">α ${d.candidateRho.toFixed(1)}°</text>`;}
+      if(d.candidateRho!==null&&d.candidateVector){const y=C+R*project(rotateZ(d.candidateVector,s.paper.rotation))[1];out+=`<path d="M${C-14},${y}h28" stroke="#b45835" stroke-width="3"/><text x="${C}" y="${s.sheet?523:500}" text-anchor="middle" data-angle-label="alpha">α ${d.candidateRho.toFixed(1)}°</text>`;}
       out+=`<path d="M${C-6},${C-R-15}l6,8 6,-8" fill="none" stroke="#246dba" stroke-width="3"/><text x="${C}" y="30" text-anchor="middle" class="tiny">${s.sheet?translate('上方 · φ −90°','Top · φ −90°'):'上方 (100) · φ −90°'}</text>`;
-      if(d.stage==='rho'){out+=`<path d="M${C},${C-R}V${C+R}" stroke="#246dba"/>`;for(let alpha=0;alpha<=180;alpha+=10){const base=([...s.poles,...s.results].find(p=>p.id===s.selected)??s.poles[0]).v,q=rotateZ(base,s.paper.rotation),t=Math.atan2(-q[1],q[2])-alpha*RAD,v:Vec3=[0,-Math.sin(t),Math.cos(t)];if(!visible(v,s.hemisphere))continue;const y=C+R*project(v)[1];out+=`<circle data-alpha-tick="${alpha}" pointer-events="all" cx="${C}" cy="${y}" r="3" fill="transparent"/><path d="M${C-5},${y}h10" stroke="#246dba"/>${alpha%20===0?`<text x="${C+10}" y="${y+4}" class="tiny">${alpha}°</text>`:''}`;}out+=`<text x="260" y="490" text-anchor="middle" class="tiny">${translate('α · 與基準方向的夾角','α · Angle from the center point')}</text>`;}
+      if(d.stage==='rho'){out+=`<path d="M${C},${C-R}V${C+R}" stroke="#246dba"/>`;for(let alpha=0;alpha<=180;alpha+=10){const base=([...s.poles,...s.results].find(p=>p.id===s.selected)??s.poles[0]).v,q=rotateZ(base,s.paper.rotation),t=Math.atan2(-q[1],q[2])-alpha*RAD,v:Vec3=[0,-Math.sin(t),Math.cos(t)];if(!visible(v,s.hemisphere))continue;const y=C+R*project(v)[1];out+=`<circle data-alpha-tick="${alpha}" pointer-events="all" cx="${C}" cy="${y}" r="3" fill="transparent"/><path d="M${C-5},${y}h10" stroke="#246dba"/>${alpha%20===0?`<text x="515" y="${y+4}" text-anchor="end" class="tiny">${alpha}°</text>`:''}`;}out+=`<text x="260" y="490" text-anchor="middle" class="tiny">${translate('α · 與基準方向的夾角','α · Angle from the center point')}</text>`;}
     }
     const active=activeGeometry(s);
-    if(active?.v&&measurementActive(s)){const p=project(active.v),t=s.paper.rotation*RAD,x=C+R*(p[0]*Math.cos(t)-p[1]*Math.sin(t)),y=C+R*(p[0]*Math.sin(t)+p[1]*Math.cos(t));out+=`<path d="M${x},${y-14}v28" stroke="#246dba" stroke-width="2"/><circle data-preview="rho" cx="${x}" cy="${y}" r="8" fill="white" stroke="#246dba" stroke-width="2" stroke-dasharray="3 2"/><text data-angle-label="rho" x="260" y="${s.sheet?28:60}" text-anchor="middle">ρ ${(d.input==='numeric'?s.draft.rho:d.candidateRho)!.toFixed(2)}°</text>`;}
+    if(active?.v&&measurementActive(s)){const p=project(active.v),t=s.paper.rotation*RAD,x=C+R*(p[0]*Math.cos(t)-p[1]*Math.sin(t)),y=C+R*(p[0]*Math.sin(t)+p[1]*Math.cos(t));out+=`<path d="M${x},${y-14}v28" stroke="#246dba" stroke-width="2"/><circle data-preview="rho" cx="${x}" cy="${y}" r="8" fill="white" stroke="#246dba" stroke-width="2" stroke-dasharray="3 2"/><text data-angle-label="rho" x="260" y="28" text-anchor="middle">ρ ${(d.input==='numeric'?s.draft.rho:d.candidateRho)!.toFixed(2)}°</text>`;}
     const face=faceAlignment(s,s.paper.rotation);
     if(face){
-      out+=`<g data-fixed-left><path d="M${C-R-15},${C-6}l8,6 -8,6" fill="none" stroke="#246dba" stroke-width="3"/><text x="${C-R+4}" y="${C+25}" class="tiny">${translate('固定 φ 180°','Fixed φ 180°')}</text></g>`;
+      out+=`<g data-fixed-left><path d="M${C-R-15},${C-6}l8,6 -8,6" fill="none" stroke="#246dba" stroke-width="3"/><text x="5" y="${C-R-12}" class="tiny">${translate('固定 φ 180°','Fixed φ 180°')}</text></g>`;
       const t=wrap(face.point.phi+s.paper.rotation);
       const n=rotateZ(face.point.v,s.paper.rotation);
-      if(Math.hypot(n[0],n[1])>=1e-10)out+=`<path data-face-azimuth d="M${polar(t,R-8)}L${polar(t,R+17)}" stroke="#b45835" stroke-width="4"/>${phiLabel(face.point.phi,t,24)}`;
+      if(Math.hypot(n[0],n[1])>=1e-10)out+=`<path data-face-azimuth d="M${polar(t,R-8)}L${polar(t,R+17)}" stroke="#b45835" stroke-width="4"/>${phiLabel(face.point.phi,t,32)}`;
       if(face.aligned){
         const paths=projectedPaths(circleFromNormal(n),'upper');
         const start=xy(n),end=xy(upperCirclePole([-n[2],0,n[0]]));
-        out+=`<g class="face-guide">${paths.map(p=>`<path d="${p.d}"/>`).join('')}<path class="face-radius" d="M${start}L${end}"/><text x="${(start[0]+end[0])/2}" y="${(start[1]+end[1])/2-10}" text-anchor="middle">Face ${escape(objectName(face.point))} · 90°</text></g>`;
+        out+=`<g class="face-guide">${paths.map(p=>`<path d="${p.d}"/>`).join('')}<path class="face-radius" d="M${start}L${end}"/><text x="${C}" y="523" text-anchor="middle">Face ${escape(objectName(face.point))} · 90°</text></g>`;
       }
     }
     const zone=s.sheet&&s.tool==='zoneAxis'?s.constructions.find(c=>c.id===s.lesson.zoneId):undefined;
@@ -171,7 +172,7 @@ export class Desk {
       const pole=upperCirclePole(zone.axis),measurement=zoneMeasure(s,pole);
       if(measurement){
         const a=xy(rotateZ(measurement.start,s.paper.rotation)),b=xy(rotateZ(pole,s.paper.rotation));
-        out+=`<g class="zone-guide"><path d="M${a}L${b}"/><circle cx="${a[0]}" cy="${a[1]}" r="3"/><circle cx="${b[0]}" cy="${b[1]}" r="7"/><text x="${(a[0]+b[0])/2}" y="${(a[1]+b[1])/2-10}" text-anchor="middle">90°</text></g>`;
+        out+=`<g class="zone-guide"><path d="M${a}L${b}"/><circle cx="${a[0]}" cy="${a[1]}" r="3"/><circle cx="${b[0]}" cy="${b[1]}" r="7"/><text x="${C}" y="523" text-anchor="middle">90°</text></g>`;
       }
     }
     if(!s.sheet&&s.tool==='zoneAxis')out+=`<text x="260" y="485" text-anchor="middle" class="tiny">${zoneAlignment(s,s.paper.rotation).snapped?(s.drawing.candidateRho===null?'已對齊 · 沿水平線讀角':s.drawing.candidateRho.toFixed(1)+'°'):'旋轉描圖紙對齊大圓'}</text>${zoneAlignment(s,s.paper.rotation).snapped?`<path pointer-events="all" d="M${C-R},${C}H${C+R}" stroke="#246dba" stroke-width="1"/>`:''}`;
