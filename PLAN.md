@@ -2,7 +2,7 @@
 
 - [x] 讓 Pages 工作流程從原始碼重建單檔版並部署為首頁。
 - [x] 確認公開目的地為 1eaf-ye/stereographic-projection，並採用自編案例。
-- [ ] 上傳原始碼並驗證 GitHub Pages 首頁。
+- [x] 上傳原始碼並驗證 GitHub Pages 首頁。
 
 ## 2026-12-02 作圖工作區
 

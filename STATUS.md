@@ -6,6 +6,8 @@ Pages 設定以單檔 HTML 作為首頁。已確認公開儲存庫為 1eaf-ye/st
 
 公開原始碼快照從乾淨安裝重建，單檔 HTML 的 SHA-256 與工作區成品一致。以本機 HTTP 模擬 Pages 子路徑，Chrome 完成六點、三大圓與量角流程，無頁面錯誤。
 
+已部署 [GitHub Pages](https://1eaf-ye.github.io/stereographic-projection/) 並核對線上首頁的 SHA-256。瀏覽器 CI 固定使用 Ubuntu 24.04，配合專案鎖定的 Playwright 版本。
+
 ## 2.0.0（2026-12-02）
 
 本機封存原始碼、網站版與可雙擊的單檔離線版，附 SHA-256 校驗清單。
