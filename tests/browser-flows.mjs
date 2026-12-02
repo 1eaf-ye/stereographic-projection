@@ -315,8 +315,8 @@ export async function sheetObjects(page,mouse){
   await sheetPick(page,'point','P1');
   await sheetPick(page,'point','P1');
   assert.match(await page.locator('#objects').innerText(),/A′\s+φ 90.00° · ρ 140.00°/);
-  assert.equal(await page.locator('#drawing [data-pole]').count(),3);
-  assert.equal(await page.getByRole('button',{name:'極點 A′',exact:true}).count(),0);
+  assert.equal(await page.locator('#drawing [data-pole]').count(),4);
+  assert.equal(await page.getByRole('button',{name:'極點 A′',exact:true}).count(),1);
   const before=await page.locator('#objects').innerText();
   await page.locator('#view').selectOption('3d');
   await page.locator('#projection').check();
@@ -477,10 +477,16 @@ export async function sheetAntipoleAsPoint(page){
   await button(page,'Antipole').click();
   await sheetPick(page,'point','P1');
   const point=name=>page.getByRole('button',{name:`極點 ${name}`,exact:true});
-  assert.equal(await point('A′').count(),0);
+  assert.equal(await point('A′').count(),1);
+  assert.equal(await point('A′').getAttribute('fill'),'#fff');
+  const center=name=>point(name).locator('circle').first().evaluate(el=>[
+    Number(el.getAttribute('cx')),Number(el.getAttribute('cy'))
+  ]);
+  const [a,b]=await Promise.all([center('A'),center('A′')]);
+  for(let i=0;i<2;i++)assert.ok(Math.abs(a[i]+b[i]-520)<1e-8);
 
   await button(page,'大圓').click();
-  await sheetPick(page,'point','P3');
+  await point('A′').locator('.point-label-target').click();
   assert.match(await page.locator('#instruction').innerText(),/已選 A′/);
   await point('B').locator('.point-label-target').click();
   await expectCircle();
@@ -491,7 +497,7 @@ export async function sheetAntipoleAsPoint(page){
   assert.match(await page.locator('#message').innerText(),/A′ 和 B 夾角為 124\.9°/);
   assert.ok(await page.locator('.angle-arc').count()>0);
   await button(page,'刪除 A').click();
-  assert.equal(await point('A′').count(),0);
+  assert.equal(await point('A′').count(),1);
   assert.match(await page.locator('[data-pick="point:P3"]').innerText(),/A′/);
   await expectCircle();
 

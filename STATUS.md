@@ -81,3 +81,5 @@ Face 選點後右鍵轉紙對準固定 φ 0°，預覽 90° 大圓再保存。�
 87 項 Vitest、TypeScript 檢查、Vite 正式建置及本機 Chrome 的 27 項 Playwright 測試通過。CUA Playwright 另核對 sheetPalette 的 11 點配色、復原與重做。Chrome 觸控案例包含五種作圖台尺寸，本輪未重驗 WebKit 或觸控實機。繪製改善依減少的取樣與投影次數核對，未量測裝置幀率。
 
 010／100 圈外徑向置中。87 項單元測試、正式建置與 27 項 Chrome Playwright 測試通過，含模擬觸控。CUA 核對轉紙前後的標示位置，Chrome 離線核對單檔 HTML。實機觸控未重驗。
+
+A′ 已在描圖紙顯示為下半球空心點。87 項單元測試與正式建置通過。Chrome Playwright 27 項通過，含模擬觸控。CUA 核對空心點，Chrome 離線通過對極作圖流程。未重驗實機觸控。

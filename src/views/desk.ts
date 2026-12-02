@@ -99,7 +99,8 @@ export class Desk {
       html+=`<g class="angle-mark" style="color:${paperColor(mark.id)}" data-sheet-circle="${mark.circle}" tabindex="0" role="img" aria-label="${label}">${curves}`;
       html+=`<g class="angle-callout" data-angle="${mark.id}" transform="rotate(${-this.visualRotation} ${C} ${C})"><text x="${C}" y="549" text-anchor="middle" dominant-baseline="central">${label}</text></g></g>`;
     }
-    for(const p of displayPoles(s))if(visible(p.v,view)){
+    // Draw antipoles as open markers using the lower-hemisphere projection.
+    for(const p of displayPoles(s))if(s.sheet||visible(p.v,view)){
       const [x,y]=xy(p.v),lower=hemisphere(p.v)==='lower';
       const shape=p.symbol==='◆'?`<path d="M${x},${y-6}l6,6 -6,6 -6,-6Z"/>`:p.symbol==='✚'?`<path d="M${x-6},${y}h12 M${x},${y-6}v12"/>`:`<circle cx="${x}" cy="${y}" r="6"/>`;
       html+=`<g opacity="${p.opacity??1}" data-pole="${p.id}" role="button" aria-label="${s.sheet?translate('極點','Point'):'極點'} ${escape(s.sheet?objectName(p):p.name)}" tabindex="0" class="pole" stroke="${p.color}" stroke-width="1.2" fill="${lower?'#fff':p.color}"><circle cx="${x}" cy="${y}" r="17" fill="transparent" stroke="${s.selected===p.id?p.color:'transparent'}" stroke-opacity=".35"/>${shape}<g class="point-label-target"><text x="${x+13}" y="${y-11}" stroke="none" fill="${p.color}" class="point-label">${escape(s.sheet?objectName(p):p.name)}${lower&&!s.sheet?' ○':''}</text></g></g>`;
