@@ -131,15 +131,11 @@ export class Desk {
   }
   private renderOverlay(s:State){
     const d=s.drawing,manual=manualDrawing(s),polar=(phi:number,r:number)=>`${C+r*Math.cos(phi*RAD)},${C+r*Math.sin(phi*RAD)}`;
-    const phiLabel=(phi:number,rotation:number,r:number)=>{
-      const t=rotation*RAD,x=C+(R+r)*Math.cos(t),y=C+(R+r)*Math.sin(t);
-      const side=Math.abs(Math.sin(t))<.55;
-      return `<text data-angle-label="phi" x="${x}" y="${y}" text-anchor="${side?(Math.cos(t)>0?'end':'start'):'middle'}" dominant-baseline="central">φ ${phi.toFixed(1)}°</text>`;
-    };
+    const phiLabel=(phi:number)=>`<text data-angle-label="phi" x="${C}" y="10" text-anchor="middle" dominant-baseline="central">φ ${phi.toFixed(1)}°</text>`;
     let out=`${s.sheet?'':`<text x="18" y="20" class="tiny">圖紙 ${s.paper.rotation.toFixed(1)}° · 底網相對 ${s.net.rotation.toFixed(1)}°</text>`}<g data-fixed-right><path d="M${C+R+15},${C-6}l-8,6 8,6" fill="none" stroke="#246dba" stroke-width="3"/>${s.sheet?'':`<text x="515" y="${C+25}" text-anchor="end" class="tiny">固定 φ 0°</text>`}</g>`;
-    if(manual&&d.stage==='phi'&&d.candidatePhi!==null){const t=d.candidatePhi+s.paper.rotation;out+=`<path data-phi-radius d="M${C},${C}L${polar(t,R)}" stroke="#b45835" stroke-width="1" opacity=".55"/><path data-preview="phi" d="M${polar(t,R-5)}L${polar(t,R+23)}" stroke="#b45835" stroke-width="3"/>${s.sheet?phiLabel(d.candidatePhi,t,32):`<text x="260" y="40" text-anchor="middle">φ ${d.candidatePhi.toFixed(1)}°</text>`}`;}
+    if(manual&&d.stage==='phi'&&d.candidatePhi!==null){const t=d.candidatePhi+s.paper.rotation;out+=`<path data-phi-radius d="M${C},${C}L${polar(t,R)}" stroke="#b45835" stroke-width="1" opacity=".55"/><path data-preview="phi" d="M${polar(t,R-5)}L${polar(t,R+23)}" stroke="#b45835" stroke-width="3"/>${s.sheet?phiLabel(d.candidatePhi):`<text x="260" y="40" text-anchor="middle">φ ${d.candidatePhi.toFixed(1)}°</text>`}`;}
     if(manual&&d.phi!==null){
-      const t=wrap(d.phi+s.paper.rotation),target=s.tool==='small'?-90:0;out+=`<path data-confirmed="phi" d="M${polar(t,R-10)}L${polar(t,R+15)}" stroke="${s.sheet?'#b45835':'#bb3c37'}" stroke-width="4"/>${s.sheet&&s.tool==='plot'?phiLabel(d.phi,t,32):''}`;
+      const t=wrap(d.phi+s.paper.rotation),target=s.tool==='small'?-90:0;out+=`<path data-confirmed="phi" d="M${polar(t,R-10)}L${polar(t,R+15)}" stroke="${s.sheet?'#b45835':'#bb3c37'}" stroke-width="4"/>${s.sheet&&s.tool==='plot'?phiLabel(d.phi):''}`;
       if(d.stage==='align'&&s.layers.hints){const g=guidance(t,target),mid=g.start+g.delta/2;out+=`<path d="M${polar(t,R+22)} A${R+22},${R+22} 0 0 ${g.clockwise?1:0} ${polar(g.end,R+22)}" fill="none" stroke="#bb3c37" opacity=".35" stroke-dasharray="5 5"/><g transform="rotate(${mid} ${C} ${C})"><text class="rotation-guide" x="${C+R+22}" y="${C}" transform="rotate(${g.tangent} ${C+R+22} ${C})" opacity=".55">❯</text>${s.layers.animation&&!matchMedia('(prefers-reduced-motion: reduce)').matches?`<animateTransform attributeName="transform" type="rotate" values="${g.start} ${C} ${C};${g.end} ${C} ${C}" dur="1.8s" repeatCount="indefinite"/>`:''}</g>${s.sheet&&s.tool==='plot'?'':`<text x="260" y="490" text-anchor="middle" class="tiny">${g.clockwise?translate('順時針','Clockwise'):translate('逆時針','Counterclockwise')} ${Math.abs(g.delta).toFixed(1)}°</text>`}`;}
       if(d.stage==='rho'&&s.tool!=='small'){
         out+=`<path d="M${C},${C}H${C+R}" stroke="#246dba" stroke-width="2"/>`;
@@ -154,13 +150,13 @@ export class Desk {
       if(d.stage==='rho'){out+=`<path d="M${C},${C-R}V${C+R}" stroke="#246dba"/>`;for(let alpha=0;alpha<=180;alpha+=10){const base=([...s.poles,...s.results].find(p=>p.id===s.selected)??s.poles[0]).v,q=rotateZ(base,s.paper.rotation),t=Math.atan2(-q[1],q[2])-alpha*RAD,v:Vec3=[0,-Math.sin(t),Math.cos(t)];if(!visible(v,s.hemisphere))continue;const y=C+R*project(v)[1];out+=`<circle data-alpha-tick="${alpha}" pointer-events="all" cx="${C}" cy="${y}" r="3" fill="transparent"/><path d="M${C-5},${y}h10" stroke="#246dba"/>${alpha%20===0?`<text x="515" y="${y+4}" text-anchor="end" class="tiny">${alpha}°</text>`:''}`;}out+=`<text x="260" y="490" text-anchor="middle" class="tiny">${translate('α · 與基準方向的夾角','α · Angle from the center point')}</text>`;}
     }
     const active=activeGeometry(s);
-    if(active?.v&&measurementActive(s)){const p=project(active.v),t=s.paper.rotation*RAD,x=C+R*(p[0]*Math.cos(t)-p[1]*Math.sin(t)),y=C+R*(p[0]*Math.sin(t)+p[1]*Math.cos(t));out+=`<path d="M${x},${y-14}v28" stroke="#246dba" stroke-width="2"/><circle data-preview="rho" cx="${x}" cy="${y}" r="8" fill="white" stroke="#246dba" stroke-width="2" stroke-dasharray="3 2"/><text data-angle-label="rho" x="260" y="28" text-anchor="middle">ρ ${(d.input==='numeric'?s.draft.rho:d.candidateRho)!.toFixed(2)}°</text>`;}
+    if(active?.v&&measurementActive(s)){const p=project(active.v),t=s.paper.rotation*RAD,x=C+R*(p[0]*Math.cos(t)-p[1]*Math.sin(t)),y=C+R*(p[0]*Math.sin(t)+p[1]*Math.cos(t));out+=`<path d="M${x},${y-14}v28" stroke="#246dba" stroke-width="2"/><circle data-preview="rho" cx="${x}" cy="${y}" r="8" fill="white" stroke="#246dba" stroke-width="2" stroke-dasharray="3 2"/><text data-angle-label="rho" x="${s.sheet?100:C}" y="28" text-anchor="middle">ρ ${(d.input==='numeric'?s.draft.rho:d.candidateRho)!.toFixed(2)}°</text>`;}
     const face=faceAlignment(s,s.paper.rotation);
     if(face){
       out+=`<g data-fixed-left><path d="M${C-R-15},${C-6}l8,6 -8,6" fill="none" stroke="#246dba" stroke-width="3"/><text x="5" y="${C-R-12}" class="tiny">${translate('固定 φ 180°','Fixed φ 180°')}</text></g>`;
       const t=wrap(face.point.phi+s.paper.rotation);
       const n=rotateZ(face.point.v,s.paper.rotation);
-      if(Math.hypot(n[0],n[1])>=1e-10)out+=`<path data-face-azimuth d="M${polar(t,R-8)}L${polar(t,R+17)}" stroke="#b45835" stroke-width="4"/>${phiLabel(face.point.phi,t,32)}`;
+      if(Math.hypot(n[0],n[1])>=1e-10)out+=`<path data-face-azimuth d="M${polar(t,R-8)}L${polar(t,R+17)}" stroke="#b45835" stroke-width="4"/>${phiLabel(face.point.phi)}`;
       if(face.aligned){
         const paths=projectedPaths(circleFromNormal(n),'upper');
         const start=xy(n),end=xy(upperCirclePole([-n[2],0,n[0]]));

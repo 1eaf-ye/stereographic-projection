@@ -346,6 +346,10 @@ export async function sheetRotation(page,mouse){
   const confirm=button(page,'確認 φ'),width=(await confirm.boundingBox()).width;
   const hover=pt(30);await mouse.move(hover.x,hover.y);
   assert.match(await page.locator('[data-angle-label="phi"]').textContent(),/φ 30.0°/);
+  assert.ok(await page.locator('[data-angle-label="phi"]').evaluate(text=>{
+    const circle=text.ownerSVGElement.querySelector('.primitive');
+    return text.getBBox().y+text.getBBox().height<circle.cy.baseVal.value-circle.r.baseVal.value;
+  }));
   assert.equal((await confirm.boundingBox()).width,width);
   await clickAt(30);
   assert.doesNotMatch(await page.locator('#fixed-reference').textContent(),/順時針|逆時針/);
