@@ -1,12 +1,14 @@
-# 赤平投影作圖 2.1.0
+# 赤平投影作圖 2.1.2
 
 ## GitHub Pages
+
+[開啟線上版赤平投影作圖](https://1eaf-ye.github.io/stereographic-projection/)
 
 在已確認發布權限的 GitHub 儲存庫中，將 **Settings → Pages → Source** 設為 **GitHub Actions**，再從 **Actions** 手動執行 **Deploy Pages**。工作流程會驗證測試、重建單檔 HTML，再以該檔案作為網站首頁。公開範圍見 [NOTICE.md](NOTICE.md)。
 
 ## 離線使用
 
-雙擊發行資料夾的 `Stereographic-Projection-2.1.0.html`，或以 Chrome、Edge 開啟。整個工具都在這一個檔案裡，可以複製到隨身碟。3D 需要瀏覽器支援 WebGL。手機或平板可在圖上點按預覽，使用圖下方的確認按鈕與描圖紙旋轉滑桿。
+雙擊發行資料夾的 `Stereographic-Projection-2.1.2.html`，或以 Chrome、Edge 開啟。整個工具都在這一個檔案裡，可以複製到隨身碟。3D 需要瀏覽器支援 WebGL。手機或平板可在圖上點按預覽，使用圖下方的確認按鈕與描圖紙旋轉滑桿。
 
 繁體中文、純前端。固定 Wulff 底網上覆蓋可旋轉的描圖紙，並以同一組三維方向繪製 3D 球面。
 

@@ -111,7 +111,7 @@ export class Sphere {
     const projectedPole=s.progress>0&&assistance(s)
       ?displayPoles(s).find(p=>p.id===s.selected)??(s.sheet?undefined:s.poles[0])
       :undefined;
-    if(projectedPole){
+    if(projectedPole&&(!s.sheet||hemisphere(projectedPole.v)==='upper')){
       const p=projectedPole,h=hemisphere(p.v),center:Vec3=[0,0,h==='upper'?-1:1],q2=project(p.v),q:Vec3=[q2[0],q2[1],0];
       const t=s.progress/100,tip=add(scale(center,1-t),scale(q,t));
       this.line(s.sheet?[center,p.v,q]:[center,tip],'#bb9045');this.point(center,'#bb9045');this.label(`${h==='upper'?'S':'N'} · ${translate('投影中心','Projection center')}`,add(center,[0,0,-.13]),'#8a6529');

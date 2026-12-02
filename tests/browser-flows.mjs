@@ -315,9 +315,8 @@ export async function sheetObjects(page,mouse){
   await sheetPick(page,'point','P1');
   await sheetPick(page,'point','P1');
   assert.match(await page.locator('#objects').innerText(),/A′\s+φ 90.00° · ρ 140.00°/);
-  assert.equal(await page.locator('#drawing [data-pole]').count(),4);
-  assert.equal(await page.locator('[data-pole] [data-antipole-mark]').count(),1);
-  assert.equal(await page.locator('[data-pole]:has([data-antipole-mark]) .point-label').textContent(),'A′');
+  assert.equal(await page.locator('#drawing [data-pole]').count(),3);
+  assert.equal(await page.getByRole('button',{name:'極點 A′',exact:true}).count(),0);
   const before=await page.locator('#objects').innerText();
   await page.locator('#view').selectOption('3d');
   await page.locator('#projection').check();
@@ -468,4 +467,38 @@ export async function sheetLanguage(page){
   assert.equal(await page.locator('h1').innerText(),'赤平投影作圖');
   assert.match(await page.locator('[data-pick="circle:2"]').innerText(),/固定角 40°/);
   assert.equal(await page.locator('[data-pick="point:P1"]').count(),1);
+}
+export async function sheetAntipoleAsPoint(page){
+  await page.locator('#view').selectOption('2d');
+  await page.getByText('精確座標',{exact:true}).click();
+  await sheetPoint(page,'A',24,44);
+  await sheetPoint(page,'B',-32,74);
+  assert.equal(await page.locator('#rho').getAttribute('max'),'90');
+  await button(page,'Antipole').click();
+  await sheetPick(page,'point','P1');
+  const point=name=>page.getByRole('button',{name:`極點 ${name}`,exact:true});
+  assert.equal(await point('A′').count(),0);
+
+  await button(page,'大圓').click();
+  await sheetPick(page,'point','P3');
+  assert.match(await page.locator('#instruction').innerText(),/已選 A′/);
+  await point('B').locator('.point-label-target').click();
+  await expectCircle();
+  await button(page,'量角').click();
+  await sheetPick(page,'circle',4);
+  await sheetPick(page,'point','P3');
+  await sheetPick(page,'point','P2');
+  assert.match(await page.locator('#message').innerText(),/A′ 和 B 夾角為 124\.9°/);
+  assert.ok(await page.locator('.angle-arc').count()>0);
+  await button(page,'刪除 A').click();
+  assert.equal(await point('A′').count(),0);
+  assert.match(await page.locator('[data-pick="point:P3"]').innerText(),/A′/);
+  await expectCircle();
+
+  async function expectCircle(){
+    assert.match(await page.locator('[data-pick="circle:4"]').innerText(),/大圓 · A′、B/);
+    assert.ok(await page.locator('[data-curve="construction-4"]').count()>0);
+    assert.equal(await page.locator('[data-curve="construction-4"][stroke-dasharray]').count(),0);
+    assert.equal(await page.locator('.angle-arc[stroke-dasharray]').count(),0);
+  }
 }

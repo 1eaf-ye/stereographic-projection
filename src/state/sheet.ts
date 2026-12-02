@@ -1,4 +1,4 @@
-import { angle, antipode, arc, greatCircle, planeDeviation, toAngles, type Vec3 } from '../math/geometry';
+import { angle, antipode, greatCircle, planeDeviation, toAngles, type Vec3 } from '../math/geometry';
 import { snapPaper, wrap } from '../math/interaction';
 import { nextZoneLetter } from './names';
 import { findPole } from './relations';
@@ -18,12 +18,14 @@ export function drawingSheet():State {
   return s;
 }
 
-export function addGreatCircle(s:State, normal:Vec3, kind:'zone'|'manual'|{face:string;englishName?:string} = 'manual') {
+export function addGreatCircle(s:State, normal:Vec3, kind:'manual'|{through:[string,string]}|{face:string;englishName?:string} = 'manual') {
   const id = s.nextId++;
-  const zoneLetter=kind==='zone'?nextZoneLetter(s):undefined;
-  const name=zoneLetter?`Zone ${zoneLetter}`:typeof kind==='object'?`Face ${kind.face}`:`大圓 ${id}`;
-  const englishName=kind==='manual'?`Great Circle ${id}`:typeof kind==='object'&&kind.englishName?`Face ${kind.englishName}`:undefined;
-  s.constructions.push({id, name, englishName, zoneLetter, kind:'great', axis:normal, alpha:90, visible:true, color:paperColor(id)});
+  const through=typeof kind==='object'&&'through' in kind?kind.through:undefined;
+  const face=typeof kind==='object'&&'face' in kind?kind:undefined;
+  const zoneLetter=through?nextZoneLetter(s):undefined;
+  const name=zoneLetter?`Zone ${zoneLetter}`:face?`Face ${face.face}`:`大圓 ${id}`;
+  const englishName=kind==='manual'?`Great Circle ${id}`:face?.englishName?`Face ${face.englishName}`:undefined;
+  s.constructions.push({id, name, englishName, zoneLetter, through, kind:'great', axis:normal, alpha:90, visible:true, color:paperColor(id)});
   return id;
 }
 
@@ -44,11 +46,12 @@ export const upperCirclePole = (axis:Vec3):Vec3 => axis[2] < 0 ? antipode(axis) 
 export function addAntipole(s:State, source:string) {
   const p = findPole(s,source);
   if (!p) return;
-  const existing = p.antipoleOf?findPole(s,p.antipoleOf):s.results.find(q=>q.antipoleOf===source);
-  if (existing) {s.selected=existing.id;return;}
   const v = antipode(p.v);
+  const name = `${p.name}′`;
+  const existing = s.results.find(q=>q.name===name&&angle(q.v,v)<1e-8);
+  if (existing) {s.selected=existing.id;return;}
   const order=s.nextId++,id = `P${order}`;
-  s.results.push({id,name:`${p.name}′`,englishName:p.englishName?`${p.englishName}′`:undefined,symbol:'●',color:paperColor(order),v,phi:toAngles(v).phi,antipoleOf:p.id});
+  s.results.push({id,name,englishName:p.englishName?`${p.englishName}′`:undefined,symbol:'●',color:paperColor(order),v,phi:toAngles(v).phi});
   s.selected=id;
 }
 
@@ -69,5 +72,5 @@ export function resolvePaperArc(s:State, mark:PaperArc) {
     const c = s.constructions.find(c => c.id === mark.circle && c.kind === 'great');
     if (!c || [a,b].some(p => planeDeviation(c.axis,p.v) > 1e-7)) return null;
   }
-  return {a, b, degrees:angle(a.v,b.v), points:arc(a.v,b.v)};
+  return {a, b, degrees:angle(a.v,b.v)};
 }

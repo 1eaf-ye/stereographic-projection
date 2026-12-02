@@ -178,7 +178,7 @@ function pick(kind:'point'|'circle', id:string):boolean {
       } else {
         const selectedCircle=circle;
         store.act(t(tools[tool][0],tools[tool][1]),state=>{
-          if (tool==='great') addGreatCircle(state,gc.normal,'zone');
+          if (tool==='great') addGreatCircle(state,gc.normal,{through:[a.id,p.id]});
           else state.sheet!.arcs.push({id:state.nextId++,a:a.id,b:id,circle:tool==='measure'?selectedCircle:undefined});
         });
         if(tool==='measure')message=()=>t(`${objectName(a)} 和 ${objectName(p)} 夾角為 ${angle(a.v,p.v).toFixed(1)}°`,`Angle between ${objectName(a)} and ${objectName(p)}: ${angle(a.v,p.v).toFixed(1)}°`);
@@ -195,10 +195,9 @@ function removeObject() {
   const {kind,id}=object;
   store.act('刪除物件',s=>{
     if(kind==='point'){
-      const ids=[id,...s.results.filter(p=>p.antipoleOf===id).map(p=>p.id)];
-      for(const poleId of ids)deletePole(s,poleId);
-      if(s.sheet!.faceId&&ids.includes(s.sheet!.faceId))s.sheet!.faceId=undefined;
-      s.sheet!.arcs=s.sheet!.arcs.filter(a=>!ids.includes(a.a)&&!ids.includes(a.b));
+      deletePole(s,id);
+      if(s.sheet!.faceId===id)s.sheet!.faceId=undefined;
+      s.sheet!.arcs=s.sheet!.arcs.filter(a=>a.a!==id&&a.b!==id);
     }else if(kind==='circle'){
       s.constructions=s.constructions.filter(c=>c.id!==Number(id));
       s.sheet!.arcs=s.sheet!.arcs.filter(a=>a.circle!==Number(id));
@@ -368,12 +367,18 @@ function render(){
   input('projection').checked=!!s.progress;
   input('camera-distance').value=String(s.camera.distance);
   input('camera-distance').disabled=!sphere;
+  const circleDetail=(c:State['constructions'][number])=>{
+    if(c.kind==='small')return t(`與 ${nameOf(findPole(s,c.baseId!))||'基準點'} 夾 ${c.alpha}°`,`${c.alpha}° from ${nameOf(findPole(s,c.baseId!))||'center point'}`);
+    const names=c.through?.map(id=>nameOf(findPole(s,id)));
+    const label=t('大圓','Great circle');
+    return names?.every(Boolean)?`${label} · ${names.join('、')}`:label;
+  };
   const rows=[
     ...s.results.map(p=>{
       const {phi,rho}=toAngles(p.v,p.phi);
       return row('point',p.id,objectName(p),`φ ${phi.toFixed(2)}° · ρ ${rho.toFixed(2)}°`,p.color,s.selected===p.id||first===p.id);
     }),
-    ...s.constructions.map(c=>row('circle',c.id,objectName(c),c.kind==='great'?t('大圓','Great circle'):t(`與 ${nameOf(findPole(s,c.baseId!))||'基準點'} 夾 ${c.alpha}°`,`${c.alpha}° from ${nameOf(findPole(s,c.baseId!))||'center point'}`),c.color,circle===c.id||chosen?.id===c.id)),
+    ...s.constructions.map(c=>row('circle',c.id,objectName(c),circleDetail(c),c.color,circle===c.id||chosen?.id===c.id)),
     ...s.sheet!.arcs.map(a=>{
       const r=resolvePaperArc(s,a);
       return r?row('arc',a.id,`${objectName(r.a)} ∧ ${objectName(r.b)}`,a.circle===undefined?t('球面短弧','Spherical arc'):`${r.degrees.toFixed(1)}°`,paperColor(a.id),object?.kind==='arc'&&object.id===String(a.id)):'';

@@ -35,6 +35,27 @@ describe('angular geometry and degeneracy',()=>{
   it('invalid angle constraints fail explicitly, never generate NaN curves',()=>{expect(()=>smallCircle([0,0,1],NaN)).toThrow();expect(()=>smallCircle([0,0,1],40,0)).toThrow();expect(()=>intersections([1,0,0],181,[0,1,0],30)).toThrow();});
 });
 describe('intersection classifications',()=>{
+  it('resolves two intersections even for nearly parallel or opposed axes',()=>{
+    const a=fromAngles(0,90);
+    for(const separation of [.0001,179.9999]){
+      const b=fromAngles(separation,90), beta=separation<90?60:120;
+      const result=intersections(a,60,b,beta);
+      expect(result.kind).toBe('two');
+      expect(result.points).toHaveLength(2);
+      expect(angle(result.points[0],result.points[1])).toBeGreaterThan(119);
+      for(const p of result.points){near(angle(a,p),60);near(angle(b,p),beta);}
+    }
+  });
+  it('distinguishes tiny coincident circles from a single point and from disjoint circles',()=>{
+    const a=fromAngles(0,0);
+    expect(intersections(a,.0001,a,.0001).kind).toBe('coincident');
+    expect(intersections(a,.0001,a,.0002).kind).toBe('none');
+    const b=fromAngles(0,.0002);
+    const result=intersections(a,.0001,b,.0001);
+    expect(result.kind).toBe('tangent');
+    near(angle(a,result.points[0]),.0001);
+    near(angle(b,result.points[0]),.0001);
+  });
   it('orthogonal great circles intersect at ±Z',()=>{const r=intersections([1,0,0],90,[0,1,0],90);expect(r.kind).toBe('two');for(const p of r.points){near(p[0],0);near(p[1],0);near(Math.abs(p[2]),1);}expect(r.points.filter(p=>visible(p,'upper'))).toHaveLength(1);});
   it('x=y=1/sqrt(2) is tangent at equator',()=>{const r=intersections([1,0,0],45,[0,1,0],45);expect(r.kind).toBe('tangent');near(r.points[0][2],0);near(r.points[0][0],Math.SQRT1_2);});
   it('x=y=cos30 cannot be on a unit sphere',()=>{expect(intersections([1,0,0],30,[0,1,0],30).kind).toBe('none');});

@@ -40,7 +40,7 @@ export function displayCurves(s:State):DisplayCurve[] {
   const curves:DisplayCurve[]=s.constructions.filter(c=>c.visible&&constructionAxis(s,c)).map(c=>({id:`construction-${c.id}`,name:s.sheet?objectName(c):c.name,points:smallCircle(constructionAxis(s,c)!,c.alpha),color:c.color,width:1.1}));
   for(const mark of s.sheet?.arcs??[]){
     const resolved=resolvePaperArc(s,mark);
-    if(resolved)curves.push({id:`arc-${mark.id}`,points:resolved.points,color:paperColor(mark.id),width:2});
+    if(resolved)curves.push({id:`arc-${mark.id}`,points:arc(resolved.a.v,resolved.b.v),color:paperColor(mark.id),width:2});
   }
   const active=activeGeometry(s);if(active?.v&&measurementActive(s)){const n=measurementNormal(s,active.v);if(n)curves.push({id:'measurement-great',points:circleFromNormal(n),color:'#246dba',width:1.6});}const z=selectedZone(s);if(z&&(s.layers.zone||s.task==='zone'))curves.push({id:'zone',points:circleFromNormal(z.axis),color:'#246dba',width:1.4});
   if(s.tool==='great'||!s.sheet&&s.tool==='measure')curves.push({id:'candidate',points:circleFromNormal(netNormal(-s.paper.rotation,s.net.tilt)),color:'#557055',dashed:true});

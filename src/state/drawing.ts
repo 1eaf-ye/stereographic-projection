@@ -5,6 +5,7 @@ import {zoneAlignment} from './zone-tool';
 import { fromAngles, cross, unit, rotateZ, type Vec3 } from '../math/geometry';
 import { meridianNormal, wrap, snapPaper } from '../math/interaction';
 import type { State } from './store';
+export const smallRulerHemisphere=(s:State)=>!s.sheet&&s.hemisphere==='lower'?'lower':'upper';
 export const manualDrawing=(s:State)=>(s.tool==='plot'||s.tool==='solution'||s.tool==='small')&&s.drawing.input==='manual'&&s.drawing.stage!=='idle';
 export function restartDrawing(s:State){s.drawing={...s.drawing,candidateVector:undefined,stage:'phi',phi:null,candidatePhi:null,candidateRho:null,snapped:false};}
 export function confirmPhi(s:State){

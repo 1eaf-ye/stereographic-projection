@@ -1,7 +1,7 @@
 import {zonePosition,zoneAlignment,zoneMeasure,commitZone} from '../state/zone-tool';
 import { angle, unproject, rotateZ, clamp, RAD } from '../math/geometry';
 import { halfDegree, paperPhi, rhoForRadius, wrap } from '../math/interaction';
-import { confirmPhi, confirmRho, manualDrawing, rotatePaperState } from '../state/drawing';
+import { confirmPhi, confirmRho, manualDrawing, rotatePaperState, smallRulerHemisphere } from '../state/drawing';
 import { Store } from '../state/store';
 import { C,R } from './projection';
 /** Pointer bookkeeping lives outside durable geometry; raw rotation remains continuous through snapping. */
@@ -61,11 +61,21 @@ export class PaperController {
       const candidate=Math.abs(Math.hypot(x,y)-R)<=this.pixels(18)?wrap(halfDegree(paperPhi(Math.atan2(y,x)/RAD,s.paper.rotation))):null;
       if(candidate!==d.candidatePhi)this.store.mutate(s=>s.drawing.candidatePhi=candidate);
     }else if(d.stage==='rho'){
-      let candidate=s.tool==='small'?(Math.abs(x)<=this.pixels(20)&&Math.abs(y)<=R+this.pixels(12)?halfDegree(angle(([...s.poles,...s.results].find(p=>p.id===s.selected)??s.poles[0]).v,rotateZ(unproject([0,clamp(y/R,-1,1)],s.hemisphere==='lower'?'lower':'upper'),-s.paper.rotation))):null):Math.abs(y)<=this.pixels(20)&&x>=-this.pixels(12)&&x<=R+this.pixels(12)?halfDegree(rhoForRadius(clamp(x/R,0,1),s.hemisphere==='lower')):null;
+      let candidate:number|null=null;
+      let vector:ReturnType<typeof unproject>|undefined;
+      if(s.tool==='small'){
+        const base=([...s.poles,...s.results].find(p=>p.id===s.selected)??s.poles[0]).v;
+        if(Math.abs(x)<=this.pixels(20)&&Math.abs(y)<=R+this.pixels(12)){
+          vector=rotateZ(unproject([0,clamp(y/R,-1,1)],smallRulerHemisphere(s)),-s.paper.rotation);
+          candidate=halfDegree(angle(base,vector));
+        }
+      }else if(Math.abs(y)<=this.pixels(20)&&x>=-this.pixels(12)&&x<=R+this.pixels(12)){
+        candidate=halfDegree(rhoForRadius(clamp(x/R,0,1),s.hemisphere==='lower'));
+      }
       const tick=(e.target as Element).getAttribute('data-rho-tick');
       // Browsers round pointer coordinates differently at SVG tick centers.
       if(tick!==null&&candidate!==null&&Math.abs(Number(tick)-candidate)<=0.5)candidate=Number(tick);
-      if(candidate!==d.candidateRho)this.store.mutate(s=>{s.drawing.candidateRho=candidate;if(s.tool==='small')s.drawing.candidateVector=candidate===null?undefined:rotateZ(unproject([0,clamp(y/R,-1,1)],s.hemisphere==='lower'?'lower':'upper'),-s.paper.rotation);});
+      if(candidate!==d.candidateRho)this.store.mutate(s=>{s.drawing.candidateRho=candidate;if(s.tool==='small')s.drawing.candidateVector=vector;});
     }
   }
 }

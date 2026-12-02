@@ -103,5 +103,20 @@ form input{width:5.5rem}
   button,select,summary{min-height:44px}
   summary{align-content:center}
   .mouse-hint{display:none}
-  .phi-label.secondary{display:none}
+}
+
+#desk-host{container-type:inline-size}
+#desk .phi-label,#desk .axis-label,#desk .rho-tick-label{
+  fill:#314e43;
+  font-size:13px;
+  font-weight:650;
+  paint-order:stroke;
+  stroke:#fffefa;
+  stroke-width:3px;
+  stroke-linejoin:round;
+}
+#desk .rho-tick-label{fill:#1b5f9a}
+@container (max-width:430px){
+  #desk .phi-label.secondary,#desk .rho-tick-label.secondary{display:none}
+  #desk .phi-label,#desk .axis-label,#desk .rho-tick-label{font-size:15px}
 }

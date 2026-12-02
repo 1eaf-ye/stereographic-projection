@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 // @ts-expect-error plain JS scenarios intentionally shared with the CUA runtime
-import { sheetZoneAndFace, sheetObjects, sheetRotation, sheetMouseButtons, sheetPalette, sheetLanguage } from '../browser-flows.mjs';
-for(const [name,flow] of Object.entries({sheetZoneAndFace,sheetObjects,sheetRotation,sheetMouseButtons,sheetPalette,sheetLanguage})){
+import { sheetZoneAndFace, sheetObjects, sheetRotation, sheetMouseButtons, sheetPalette, sheetLanguage, sheetAntipoleAsPoint } from '../browser-flows.mjs';
+for(const [name,flow] of Object.entries({sheetZoneAndFace,sheetObjects,sheetRotation,sheetMouseButtons,sheetPalette,sheetLanguage,sheetAntipoleAsPoint})){
   test(name,async({page})=>{
     const errors:string[]=[];
     page.on('pageerror',error=>errors.push(error.message));
@@ -30,6 +30,27 @@ test(`touch plots an off-axis point and layout fits at ${width} × ${height}`,as
     await turn.fill('-90');
     await expect(page.locator('#paper-turn-value')).toHaveText('-90.0°');
     expect(await page.locator('#grid').innerHTML()).toBe(grid);
+    const labels=await page.locator('#desk').evaluate(svg=>{
+      const phi=[...svg.querySelectorAll<SVGTextElement>('.phi-label')].find(el=>el.textContent==='90°')!;
+      const axis=[...svg.querySelectorAll<SVGTextElement>('.axis-label')].find(el=>el.textContent==='100')!;
+      const tick=svg.querySelector<SVGCircleElement>('[data-rho-tick="60"]')!;
+      const label=[...svg.querySelectorAll<SVGTextElement>('.rho-tick-label')].find(el=>el.textContent==='60°')!;
+      const circle=svg.querySelector<SVGCircleElement>('.primitive')!;
+      const matrix=axis.getScreenCTM()!;
+      const {x,y,width,height}=label.getBBox();
+      return {
+        upright:Math.abs(matrix.b)<1e-6&&Math.abs(matrix.c)<1e-6,
+        phiAtRight:Math.abs(phi.y.baseVal.getItem(0).value-circle.cy.baseVal.value)<0.1
+          &&phi.x.baseVal.getItem(0).value>circle.cx.baseVal.value+circle.r.baseVal.value,
+        axisAtRight:Math.abs(axis.y.baseVal.getItem(0).value-circle.cy.baseVal.value)<0.1
+          &&axis.x.baseVal.getItem(0).value>phi.x.baseVal.getItem(0).value
+          &&axis.getAttribute('text-anchor')==='middle',
+        rhoAboveTick:y+height<tick.cy.baseVal.value
+          &&Math.abs(x+width/2-tick.cx.baseVal.value)<2,
+      };
+    });
+    expect(labels).toEqual({upright:true,phiAtRight:true,axisAtRight:true,rhoAboveTick:true});
+
     await page.locator('[data-rho-tick="60"]').tap();
     await expect(page.locator('[data-pick^="point:"]')).toHaveCount(0);
     await page.getByRole('button',{name:'確認 ρ'}).tap();

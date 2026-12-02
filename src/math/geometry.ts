@@ -63,17 +63,37 @@ export type Intersection = {kind:'none'|'tangent'|'two'|'coincident',points:Vec3
 export function intersections(a:Vec3,alpha:number,b:Vec3,beta:number):Intersection {
   if(![alpha,beta].every(x=>Number.isFinite(x)&&x>=0&&x<=180))throw new RangeError('固定角需在 0–180°');
   a=unit(a);b=unit(b);
-  const c1=Math.cos(alpha*RAD),c2=Math.cos(beta*RAD),d=dot(a,b),den=1-d*d;
-  if(den<EPS) {
-    if(Math.abs(c1-(d>0?c2:-c2))>1e-9) return {kind:'none',points:[]};
-    if(Math.abs(Math.abs(c1)-1)<EPS) return {kind:'tangent',points:[scale(a,c1)]};
+  // Use the nearer orientation of the second axis so sin(separation) stays
+  // accurate even when the original axes point almost in opposite directions.
+  const reversed=dot(a,b)<0;
+  if(reversed){b=antipode(b);beta=180-beta;}
+  const normal=cross(a,b), sine=norm(normal);
+  const separation=Math.atan2(sine,dot(a,b))/RAD;
+  const tolerance=64*Number.EPSILON/RAD;
+  if(separation<=tolerance){
+    if(Math.abs(alpha-beta)>tolerance)return {kind:'none',points:[]};
+    if(alpha===0||alpha===180)return {kind:'tangent',points:[alpha===0?a:antipode(a)]};
     return {kind:'coincident',points:[]};
   }
-  const q=add(scale(a,(c1-d*c2)/den),scale(b,(c2-d*c1)/den)),disc=1-dot(q,q);
-  if(disc < -EPS) return {kind:'none',points:[]};
-  if(disc<=EPS) return {kind:'tangent',points:[unit(q)]};
-  const offset=scale(unit(cross(a,b)),Math.sqrt(disc));
-  return {kind:'two',points:[unit(add(q,offset)),unit(add(q,scale(offset,-1)))]};
+
+  // The extremes occur on the meridian shared by the two axes.
+  const minimum=Math.abs(alpha-separation);
+  const maximum=180-Math.abs(180-(alpha+separation));
+  if(beta<minimum-tolerance||beta>maximum+tolerance)return {kind:'none',points:[]};
+  const perpendicular=scale(normal,1/sine),meridian=cross(perpendicular,a);
+  const radius=Math.sin(alpha*RAD),center=scale(a,Math.cos(alpha*RAD));
+  if(Math.abs(beta-minimum)<=tolerance||Math.abs(beta-maximum)<=tolerance){
+    const sign=Math.abs(beta-minimum)<=Math.abs(beta-maximum)?1:-1;
+    return {kind:'tangent',points:[unit(add(center,scale(meridian,sign*radius)))]};
+  }
+
+  // Evaluate cos(beta) - cos(alpha)*cos(separation) without subtracting
+  // nearly equal cosines. The result gives the in-plane coordinate.
+  const difference=2*Math.sin((alpha+beta)*RAD/2)*Math.sin((alpha-beta)*RAD/2);
+  const along=(difference+Math.cos(alpha*RAD)*2*Math.sin(separation*RAD/2)**2)/sine;
+  const q=add(center,scale(meridian,along));
+  const height=(reversed?-1:1)*Math.sqrt(Math.max(0,(radius-along)*(radius+along)));
+  return {kind:'two',points:[unit(add(q,scale(perpendicular,height))),unit(add(q,scale(perpendicular,-height)))]};
 }
 export type CurveSegment = {hemisphere:Hemisphere,points:Vec3[]};
 export function splitHemisphere(points:Vec3[]):CurveSegment[] {

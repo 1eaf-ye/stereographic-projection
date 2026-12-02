@@ -1,4 +1,12 @@
+## 對極作圖與手機描點尺修正
+
+- 作圖台顯示兩半球曲線。A′ 可與 B 建立大圓、量角，刪除 A 後仍保留。
+- 描點時 ρ 刻度回到圈內藍線上方。圓周 φ 與晶軸編號依描圖紙角度定位並保持正向，窄幅作圖台調低數字密度。
+- Vitest 85 項、正式建置、Chrome Playwright 27 條與 WebKit Playwright 12 條通過。兩套引擎均包含五種直橫尺寸的模擬觸控。Codex 內建瀏覽器另驗證 A′、B 作圖與 390 × 844 描點版面。未做實機驗收或公開部署。
+
 ## 2.1.0 多裝置驗收（2026-12-02）
+
+已在 [GitHub Releases](https://github.com/1eaf-ye/stereographic-projection/releases/tag/v2.1.0) 發行，最終標籤對應 `60b3c2d`。附件含單檔 HTML、公開原始碼包、網站包與 SHA-256 校驗清單。 [GitHub Pages](https://1eaf-ye.github.io/stereographic-projection/) 同步部署並以實際瀏覽器核對圈外 φ 讀值與標點。
 
 - 85 項 Vitest 與正式建置通過。
 - Windows Google Chrome + Playwright 共 26 條流程通過。Playwright WebKit（Windows）現行作圖工作區共 11 條流程通過。
@@ -65,3 +73,11 @@ Face 選點後右鍵轉紙對準固定 φ 0°，預覽 90° 大圓再保存。�
 同時修正固定角工具選 B 時 3D 錐軸仍選 A，以及預覽結束未刷新快取。2D／3D 改共用 previewLoci 的軸與角度。
 
 驗證：78 項 Vitest、建置通過；CUA 實際瀏覽器執行 browser-flows.mjs 全部 11 條流程通過。φ=-30→30、ρ=60、紙角0 的畫面核對顯示兩視圖均向下移動；實際拖鏡頭停於仰角0，方向數值未變。控制台無錯誤。本次未重驗實機觸控。截圖見 docs/evidence/v1.2/correspondence-above.png、correspondence-below.png。發布 ZIP 尚未重打包；目前 source/dist 與本機4177預覽已更新。
+
+2.1.2 作圖台、曲線及投影線僅顯示上半球。
+2.1.2 驗收：85 項單元測試、正式建置、Chrome 27 條與 WebKit 12 條通過。CUA 本機頁確認下半球對極留在物件清單，2D 圖只顯示上半球點。觸控為模擬，未做裝置實機驗收。
+
+## 2026-12-02　固定角交會與作圖桌驗證
+87 項 Vitest、TypeScript 檢查、Vite 正式建置及本機 Chrome 的 27 項 Playwright 測試通過。CUA Playwright 另核對 sheetPalette 的 11 點配色、復原與重做。Chrome 觸控案例包含五種作圖台尺寸，本輪未重驗 WebKit 或觸控實機。繪製改善依減少的取樣與投影次數核對，未量測裝置幀率。
+
+010／100 圈外徑向置中。87 項單元測試、正式建置與 27 項 Chrome Playwright 測試通過，含模擬觸控。CUA 核對轉紙前後的標示位置，Chrome 離線核對單檔 HTML。實機觸控未重驗。

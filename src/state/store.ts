@@ -4,8 +4,8 @@ import { wrap } from '../math/interaction';
 import { ensureZone } from './relations';
 import { constrainCamera, type CameraPose } from '../math/observation';
 import type { PaperLayer } from './paper-file';
-export type Pole={englishName?:string,antipoleOf?:string,zoneId?:number,opacity?:number,id:string,name:string,symbol:string,color:string,v:Vec3,phi:number};
-export type Construction={englishName?:string,zoneLetter?:string,id:number,name:string,kind:'great'|'small',baseId?:string,axis:Vec3,alpha:number,visible:boolean,color:string};
+export type Pole={englishName?:string,zoneId?:number,opacity?:number,id:string,name:string,symbol:string,color:string,v:Vec3,phi:number};
+export type Construction={englishName?:string,zoneLetter?:string,through?:[string,string],id:number,name:string,kind:'great'|'small',baseId?:string,axis:Vec3,alpha:number,visible:boolean,color:string};
 export type State={
   sheet?: {arcs:import('./sheet').PaperArc[]; faceId?:string},
   papers:PaperLayer[],paperName:string,
